@@ -1,0 +1,13 @@
+{
+  "name": "axiom-axioma",
+  "description": "Compatibility guide only; no native transcript colors or approval cards on Grok.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Deploy Axiom"
+  },
+  "homepage": "https://github.com/percyhendrux123-prog/hermes-axioma",
+  "repository": "https://github.com/percyhendrux123-prog/hermes-axioma",
+  "license": "MIT",
+  "hooks": "./hooks/grok.json",
+  "skills": "./grok-skills"
+}

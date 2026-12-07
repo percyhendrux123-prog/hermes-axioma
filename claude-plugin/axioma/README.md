@@ -146,3 +146,11 @@ What the Claude Code version does differently from, or not at all compared with,
 I designed it, set the rules for what it may do, and tested it on my own system. AI agents wrote the code under my spec and review. I read JavaScript and Python; I don't claim to write them by hand.
 
 Percy Keith, Deploy Axiom. MIT license.
+
+## Grok Build (Terminal UI)
+
+**On Grok:** The `axioma-on-grok` skill provides plain-text advice when invoked. It does not color the transcript, alter approval UI or supply consent.
+
+`session.start` → `SessionStart` without mod registration; `prompt.context` / `turn.start` have no equivalent context injection; `command.run` → opt-in skill; `tool.call` / `ui.render` have no matching approval card or rendering seam.
+
+Use `grok inspect --json` with the plugin root to verify discovery and trust before relying on this port.
