@@ -145,7 +145,7 @@ What the Claude Code version does differently from, or not at all compared with,
 
 I designed it, set the rules for what it may do, and tested it on my own system. AI agents wrote the code under my spec and review. I read JavaScript and Python; I don't claim to write them by hand.
 
-Percy Keith, Deploy Axiom. MIT license.
+Deploy Axiom. MIT license.
 
 ## Grok Build (Terminal UI)
 
