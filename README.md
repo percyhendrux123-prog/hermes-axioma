@@ -33,8 +33,8 @@ hermes plugins install hermes-axioma
 hermes plugins enable hermes-axioma
 ```
 
-The catalog installs a reviewed, exact commit, not this repository's latest branch tip. The 0.3.1
-fixes and later Desktop additions reach catalog installs only after the catalog pin is updated. Restart Hermes after enabling.
+The catalog installs a reviewed, exact commit, not this repository's latest branch tip. Changes made
+here after that commit reach catalog installs only after the catalog pin is updated. Restart Hermes after enabling.
 Read [Limits](#limits-read-before-installing) and [Disclosures](#disclosures) before installing;
 local-checkout validation commands are under [Verification](#verification).
 
