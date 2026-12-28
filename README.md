@@ -311,8 +311,7 @@ Details and evidence: [docs/HOST-GAPS.md](docs/HOST-GAPS.md).
 - **Calls are picked by tool name and command text.** A send or payment made another way gets no
   card: browser or desktop clicks, a script or `curl` that calls a service directly, text typed into
   an already running shell, or a tool whose name does not look like the built-in patterns (for
-  example `SEND_DRAFT` or `REPLY_TO_THREAD` on a connected app, or an image or video generator that
-  costs money). Add your own with `policy.add`. Capital letters in a tool name do not matter.
+  example an image or video generator that costs money). Add your own with `policy.add`. Capital letters in a tool name do not matter.
 - **Terminal send and deploy rules match the words as typed.** A command built from variables or
   split with quotes can miss them. A terminal command over 50,000 characters is not read at all: it
   gets a card that says it could not be parsed.

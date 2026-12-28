@@ -21,6 +21,8 @@ export const MAX_COMMAND = 50000
 export const DEFAULT_RULES = [
   { id: 'email-send', category: 'send', tool: '*send_email*' },
   { id: 'message-send', category: 'send', tool: '*send_message*' },
+  { id: 'draft-send', category: 'send', tool: '*send_draft*' },
+  { id: 'reply', category: 'send', tool: '*reply_to_*' },
   { id: 'post', category: 'send', tool: '*create_post*' },
   { id: 'post-message', category: 'send', tool: '*post_message*' },
   { id: 'tweet', category: 'send', tool: '*post_tweet*' },

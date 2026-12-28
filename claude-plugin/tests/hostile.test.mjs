@@ -38,5 +38,5 @@ test('blanks around a tag value are ignored', () => {
 })
 
 test('connected-app tool names in capitals are carded', () => {
-  assert.deepEqual(classify('mcp__gmail__SEND_EMAIL', {}).categories, ['send'])
+  for (const name of ['SEND_EMAIL', 'SEND_DRAFT', 'REPLY_TO_THREAD']) assert.deepEqual(classify('mcp__gmail__' + name, {}).categories, ['send'], name)
 })

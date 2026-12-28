@@ -42,9 +42,9 @@ NOTHING_APPLIED = (
 # Tool-name globs a "red card" word is looked for in: sending, posting, paying, starting jobs or
 # agents, and terminal commands. Reads and searches are left out on purpose. Every non-terminal
 # default rule tool matches one of these (a test keeps it that way).
-ACTION_TOOLS = ['*send*', '*post*', '*publish*', '*pay*', '*purchase*', '*charge*', '*refund*',
+ACTION_TOOLS = ['*send*', '*reply_to_*', '*post*', '*publish*', '*pay*', '*purchase*', '*charge*', '*refund*',
                 '*checkout*', '*cron*', '*job*', 'delegate_task', 'kanban_create', 'terminal']
-MESSAGE_TOOLS = ['*send*', '*post*', '*publish*']
+MESSAGE_TOOLS = ['*send*', '*reply_to_*', '*post*', '*publish*']
 
 INTRO = ('Axiōma shows a card before the agent sends, spends, starts something or deletes. It never '
          'blocks and never allows: there is no list of people the agent may message without a card. '

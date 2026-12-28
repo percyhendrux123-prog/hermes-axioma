@@ -75,6 +75,7 @@ class AppToolNames(unittest.TestCase):
         from axioma.policy import Policy
         p = Policy()
         for tool, category in [('connectors__gmail__SEND_EMAIL', 'send'), ('connectors__slack__SEND_MESSAGE', 'send'),
+                               ('connectors__gmail__SEND_DRAFT', 'send'), ('connectors__gmail__REPLY_TO_THREAD', 'send'),
                                ('connectors__stripe__CREATE_REFUND', 'spend')]:
             with self.subTest(tool=tool):
                 self.assertEqual(p.classify(tool, {}), (category,))

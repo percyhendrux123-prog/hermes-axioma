@@ -287,6 +287,8 @@ DEFAULTS = [
     {'id': 'message-send', 'category': 'send', 'tool': 'send_message'},
     {'id': 'email-send', 'category': 'send', 'tool': '*send_email*'},
     {'id': 'message-connectors', 'category': 'send', 'tool': '*__send_message*'},
+    {'id': 'draft-send', 'category': 'send', 'tool': '*send_draft*'},
+    {'id': 'reply', 'category': 'send', 'tool': '*reply_to_*'},
     {'id': 'post', 'category': 'send', 'tool': '*create_post*'},
     {'id': 'post-message', 'category': 'send', 'tool': '*post_message*'},
     {'id': 'tweet', 'category': 'send', 'tool': '*post_tweet*'},
