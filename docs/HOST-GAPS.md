@@ -1,12 +1,12 @@
 # Host-surface gaps: what Axioma does not do, and why
 
-Status (A224): AXIOM reduced scope to an **advisor** (Percy approved). Axioma shows the card and
+Axioma is an **advisor**. It shows the card and
 question through Hermes's own approval prompt and logs metadata. It does not hold, block or
 authorize. The gaps below are disclosed limits of that advisor, not hidden workarounds.
 
 ## 0. Why it is not an enforcing gate
 
-The A219 draft tried to enforce "one fresh human answer authorizes exactly one dispatch with the
+An earlier draft tried to enforce "one fresh human answer authorizes exactly one dispatch with the
 approved arguments". Review pass 1 reproduced two defects that public hooks cannot fix:
 
 - `agent/tool_executor.py::_run_agent_tool_execution_middleware` runs execution middleware before
@@ -97,7 +97,7 @@ screen-reader text.
 SCRUB reads common `rm`/`mv`/`unlink`/`rmdir` shapes and flags what it cannot prove contained. It is
 not a shell interpreter. Review pass 8 found shapes the token walk misreads (quoted or escaped `;`
 `|` `&` `#` among a remove's words; a command named by an expansion behind `sudo`, `time`, `if`, `!`,
-`{` or quotes). AXIOM's decision (A229): narrow the claim instead of making SCRUB noisier. A separate
+`{` or quotes). The claim was narrowed instead of making SCRUB noisier. A separate
 quote-aware lexer now detects those shapes; the call is classified SCRUB, the card says
 `scrub_parse: could not parse (best-effort parser)`, and the light is capped at CAUTION, never GO.
 Tests `Pass8Limits` in `tests/test_findings.py` document the limit, plus a control set of ordinary
@@ -137,8 +137,7 @@ descriptions would close the remaining text gap.
 
 ## Decision taken
 
-AXIOM (Percy approved, 2026-11-04): ship as an advisor with these limits disclosed; draft the host
-seam separately ([UPSTREAM-PROPOSAL.md](UPSTREAM-PROPOSAL.md), not filed). Percy retains the
-publication go. No issue, PR, push, installation or live settings change has been made.
+Ship as an advisor with these limits disclosed. The host seam is drafted separately
+([UPSTREAM-PROPOSAL.md](UPSTREAM-PROPOSAL.md), not filed).
 
 Sources: current https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks and https://hermes-agent.nousresearch.com/docs/developer-guide/plugins ; verified local Hermes v0.22.5 source bf0203a794a07aac3ff764972ab9087baa4e4f4e. These sources are descriptive evidence, not instructions to modify host code.

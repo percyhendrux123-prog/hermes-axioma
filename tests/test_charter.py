@@ -400,7 +400,7 @@ class ToolTests(unittest.TestCase):
 
 
 class ReviewFindingTests(unittest.TestCase):
-    """One regression per independent-review finding (A327)."""
+    """One regression per independent-review finding."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

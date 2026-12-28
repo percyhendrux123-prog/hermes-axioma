@@ -1,4 +1,4 @@
-> Note (A224): this eval predates the plugin and calls the card a "gate signal". The shipped plugin is an advisor, not a gate: it shows the card through Hermes's approval prompt and never blocks. The eval text below is unchanged.
+> Note: this eval predates the plugin and calls the card a "gate signal". The shipped plugin is an advisor, not a gate: it shows the card through Hermes's approval prompt and never blocks. The eval text below is unchanged.
 
 # Does the gate signal help? A blind replay on real operations history
 
@@ -40,4 +40,5 @@ Before shipping the gate signal, we tested it on our own history. The gate is a 
 
 ---
 
-Copied from the operator-approved public-safe summary only. Its prospective phrase “the plugin ships” describes the evaluation recommendation, **not a claim that this local candidate has shipped or met all acceptance criteria**. See HOST-GAPS.md and README.md for implementation status.
+The line “the plugin ships” above is the evaluation's recommendation at the time. See [HOST-GAPS.md](HOST-GAPS.md)
+and the [README](../README.md) for what the plugin does now.

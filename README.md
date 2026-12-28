@@ -2,7 +2,7 @@
 
 > **Part of the seat**, a collection of Hermes plugins that work together: watch, decide, act, prove, hand off. This one covers **decide**: it marks what deserves a second look. [See the whole collection](https://github.com/percyhendrux123-prog#the-seat-a-collection-of-hermes-plugins).
 
-Inline signal color for Hermes Agent · MIT · v0.6.1
+Inline signal color for Hermes Agent · MIT · v0.6.2
 
 The agent writes its normal reply. Axioma colors only the few phrases inside it that deserve your
 attention before you act, and puts a word next to each one so the meaning never depends on color.
@@ -24,7 +24,9 @@ an optional inline advice card (0.6.0), described below.
 [Proof](#proof) for what was and was not exercised.*
 
 Axioma **advises**. It never blocks, approves or executes anything. Hermes's own approval system and
-the person reading decide.
+the person reading decide. Its card does add one Hermes approval prompt to a send, spend, spin or
+scrub call: if you say no, the prompt times out, or nobody is there to answer, Hermes does not run
+the call.
 
 ## Install from the catalog
 
@@ -35,7 +37,7 @@ hermes plugins enable hermes-axioma
 
 The catalog installs a reviewed, exact commit, not this repository's latest branch tip. Changes made
 here after that commit reach catalog installs only after the catalog pin is updated. Restart Hermes after enabling.
-Read [Limits](#limits-read-before-installing) and [Disclosures](#disclosures) before installing;
+Read [Known limits](#known-limits) and [Disclosures](#disclosures) before installing;
 local-checkout validation commands are under [Verification](#verification).
 
 ## Accessibility first
@@ -89,7 +91,7 @@ commands: show or hide the caduceus, show or hide the side pane, run the 20-seco
 pane switch to hide the pane; closing a plugin's only pane tab switches the whole Desktop plugin off
 (host behavior).
 
-Checked: `node tests/desktop_check.mjs` (42 checks on poses, registration and the overlay box, SDK
+Checked: `node tests/desktop_check.mjs` (91 checks on poses, registration and the overlay box, SDK
 stubbed) and the demo seen live in Desktop. Also seen live on Desktop v0.23.0, on real events: a
 steer of the main turn from the pane, a delegated worker appearing as a serpent row, a steer of that
 worker, and a stop of that worker (it ended as interrupted). Not yet observed: Stop on the main
@@ -176,7 +178,7 @@ observation; this is not an exactly-once event ledger.
 In completed replies that Axioma transforms, malformed tags in prose are removed when a recognized
 tag is present (an exact tag, or one a cut-off stream left; see the next paragraph). This is not a
 blanket promise that raw brackets never appear: malformed-only replies, preserved code/lookalikes
-and streaming output have the exceptions below and under [Limits](#limits-read-before-installing).
+and streaming output have the exceptions below and under [Known limits](#known-limits).
 In eligible prose, unclosed, empty, nested, mismatched, unknown-level, valueless
 (`[signal]x[/signal]`), loose (`[signal stop]`, `[signal=stop]`) and broken tags (an opener or closer whose `]` is missing, anywhere in a line) are removed and the text
 inside stays plain; a broken tag never swallows the tags after it. Lookalikes with no closer, such as `array[signal]` or `samples[signal_1]`, are left alone. A lookalike or malformed opener never takes the closer of a real span after it (`arr[signal] and [signal:stop]x[/signal]` keeps the stop). If removing a tag joins the text around it into something tag-shaped (`[[/signal]/signal]`) or changes what is code, that is removed too (in prose; inside code see "Nothing inside code is stripped" below): the reply is parsed again as the human reads it, and only lookalikes that parse keeps as text remain. A reply that
@@ -263,7 +265,9 @@ The plugin enforces what it can in code:
   renderer (`hermes_cli.cli_render`).
 - **Real agent replies:** [docs/EXAMPLES.md](docs/EXAMPLES.md).
 
-## Limits (read before installing)
+## Known limits
+
+Read these before installing.
 
 Details and evidence: [docs/HOST-GAPS.md](docs/HOST-GAPS.md).
 
@@ -300,6 +304,29 @@ Details and evidence: [docs/HOST-GAPS.md](docs/HOST-GAPS.md).
 - **The TUI was not visually tested.** Its renderer receives the same ANSI text as the CLI.
 - **No evidence yet that inline spans help readers.** The blind-replay evaluation below measured cards. A
   blind test of inline spans is still open.
+- **The card stops nothing by itself, and Hermes may.** Under Hermes's defaults a scheduled job, a
+  one-shot run or a worker with nobody watching has its send, spend, spin and scrub calls refused,
+  because the card asks for an answer there is nobody to give. Under YOLO or approvals off the calls
+  run and no card is shown.
+- **Calls are picked by tool name and command text.** A send or payment made another way gets no
+  card: browser or desktop clicks, a script or `curl` that calls a service directly, text typed into
+  an already running shell, or a tool whose name does not look like the built-in patterns (for
+  example `SEND_DRAFT` or `REPLY_TO_THREAD` on a connected app, or an image or video generator that
+  costs money). Add your own with `policy.add`. Capital letters in a tool name do not matter.
+- **Terminal send and deploy rules match the words as typed.** A command built from variables or
+  split with quotes can miss them. A terminal command over 50,000 characters is not read at all: it
+  gets a card that says it could not be parsed.
+- **The call can change after the card.** Another plugin's `pre_tool_call` change, or middleware on
+  some dispatch paths, can alter the arguments after Axioma wrote the card
+  ([details](docs/HOST-GAPS.md)). When another plugin asks for approval first, you see its text and
+  not the card.
+- **If the plugin or a hook fails, the call or reply goes on without Axioma.** A plugin that did not
+  load shows no card. If the reply transform errors or times out, Hermes keeps the raw reply, tags
+  included.
+- **A Desktop card's Go ahead is an ordinary chat message.** The model writes the card's words, and
+  it reads `Go ahead.` as your reply. It is not a Hermes approval, so read what you are answering.
+- **A background command counts as successful when it starts**, so it can back a `go` before it has
+  finished.
 
 ## The advisory card (secondary)
 
@@ -555,7 +582,8 @@ The older agent-side path was observed on Hermes v0.22.5 at
 the provided **v0.23.0 reference sources**; their availability on v0.22.5 is unverified. The manifest
 keeps its existing agent-side floor rather than guessing when those Desktop APIs were introduced.
 The new API uses FastAPI already supplied by the host; agent-only use still has no extra dependency.
-For standalone route tests, use a test venv with `pip install --no-cache-dir fastapi httpx pyyaml`.
+Two route tests need `pip install fastapi httpx pyyaml` in a test venv. The host tests skip without
+Hermes; they were last run on Hermes v1.1.1.
 
 ```sh
 python3 -m unittest discover -s tests -v
@@ -593,8 +621,8 @@ configured external device-lock paths are probed with `lstat`. The policy resolv
 workspace/output roots and candidate remove/move paths, including symlinks, to check containment.
 These are path/metadata checks, not reads of skill, lock or candidate-file contents.
 The Desktop half (`desktop/plugin.js`, 0.4.1) registers one right-side pane, one status-bar item,
-two themes, three palette commands and a settings page, and mounts one non-interactive canvas
-behind the chat. It subscribes to all gateway events and uses only event types and these payload
+two themes, three palette commands and a settings page, and mounts one canvas over the app window
+(low opacity, pointer events off). It subscribes to all gateway events and uses only event types and these payload
 fields: worker id, goal, status, task index, tool count and tool name; approval, clarify, sudo and
 secret request/respond types; and the `passed` boolean of a `standing_proof` tool result. It reads
 no message text. On a button press it calls `session.steer`, `session.interrupt`, `subagent.steer`
@@ -608,11 +636,9 @@ a draft on older hosts). The board cache reads `/board-lights` using `ctx.rest` 
 no credentials are read by the plugin. The backend reads only its own profile-scoped audit SQLite
 database. New task-worker observations retain a bounded signal excerpt plus nullable task-id column,
 not full message/task prose, tool arguments or file paths. Signal text is not a secret scrubber.
-Tests use private loader wiring and `unittest.mock`; none of it ships. The validator reports cautions only:
-`destructive_root_rm` and `destructive_home_rm` (destructive-command strings in classification tests
-and in captured test and review output under `docs/`) and `invisible_unicode` (zero-width and
-bidi characters that tests and review notes use on purpose to check that tags never hide behind
-them). None is ever executed; the full list is in `docs/evidence/validate-v0.2-inline.txt`.
+Tests use private loader wiring and `unittest.mock`; none of it ships. `hermes plugins validate`
+passes with two cautions: `destructive_root_rm` (delete-command strings in classification tests,
+never run) and the private host imports behind pasted-card verification described above.
 
 ## Acknowledgments
 
