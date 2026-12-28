@@ -1,7 +1,9 @@
 """Input a stranger or a looping model could send: it must finish fast, and nothing slips the card."""
+import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 import unittest
 
@@ -55,6 +57,47 @@ class SlowInput(unittest.TestCase):
         self.assertEqual(p.classify('terminal', {'command': 'echo ' + 'x' * 1000}), ())
         self.assertEqual(Policy({'remove': ['scrub']}).classify('terminal', {'command': long}), ('send', 'spin'))
         self.assertEqual(p.classify('write_file', {'command': long}), ())
+
+
+class OnePass(unittest.TestCase):
+    def test_a_long_command_takes_time_in_step_with_its_length(self):
+        from axioma.policy import MAX_COMMAND, Policy
+        policy = Policy({'workspace': '/synthetic/w'})
+        for unit in ('find ', 'rsync ', 'git ', '-git ', 'git -a ', '-git - ', 'netlify ', 'hermes x ', 'find -exec ', 'find ; -exec /', 'x\n'):
+            text = ('echo ' + unit * MAX_COMMAND)[:MAX_COMMAND - 1]
+            best = min(self.clock(policy, text) for _ in range(3))
+            with self.subTest(unit=unit):
+                self.assertLess(best, 0.5)  # was over a second at 30,000 characters
+
+    @staticmethod
+    def clock(policy, text):
+        start = time.perf_counter()
+        policy.classify('terminal', {'command': text})
+        return time.perf_counter() - start
+
+    def test_git_options_with_any_kind_of_value(self):
+        from axioma.policy import git_runs
+        for command in ('git status', 'git -C - status', 'git -C fixture status', 'git -c a=b --no-pager status', 'git -C -x status',
+                        '/usr/bin/GIT -C - Status', 'a; git\n-C\n-\nstatus -s', 'git git status'):
+            self.assertTrue(git_runs(command, 'status'), command)
+        for command in ('git log status', 'git - status', 'digit status', 'git -C a b status', 'echo status', 'git', 'git -C a log', 'git statusline'):
+            self.assertFalse(git_runs(command, 'status'), command)
+
+    def test_a_start_and_its_action_are_paired_only_inside_one_command(self):
+        from axioma.policy import in_one_command
+        start, action = re.compile(r'\bseek\b'), re.compile(r'(?<=\s)-print')
+        for text in ('seek . -print', 'x; seek a b -print', 'seek a; seek b -print', 'seek\n-print', 'my-seek -print', '-print seek -print'):
+            self.assertTrue(in_one_command(text, start, action), text)
+        for text in ('seek a; ls -print', 'seek a | x -print', '-print seek', 'seeker -print', 'seek x-print', 'seek a\nb -print', ''):
+            self.assertFalse(in_one_command(text, start, action), text)
+
+    def test_push_and_deploy_words_still_get_a_card(self):
+        from axioma.policy import Policy
+        policy = Policy()
+        for command, found in (('git push', ('send',)), ('git -C - push', ('send',)), ('git -C a push', ('send',)), ('git log; push', ()), ('git log push', ()),
+                               ('netlify deploy', ('spin',)), ('vercel --cwd a deploy', ('spin',)), ('netlify status; echo deploy', ()),
+                               ('hermes -p x chat', ('spin',)), ('hermes status', ()), ('hermes status\nchat', ())):
+            self.assertEqual(policy.classify('terminal', {'command': command}), found, command)
 
 
 class TagValues(unittest.TestCase):

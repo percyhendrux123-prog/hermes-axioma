@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
-import { MAX_COMMAND, classify } from '../axioma/hooks/lib/classify.mjs'
+import { MAX_COMMAND, classify, gitRuns, inOneCommand } from '../axioma/hooks/lib/classify.mjs'
 import { Axioma } from '../axioma/hooks/lib/engine.mjs'
 
 const lib = (name) => new URL('../axioma/hooks/lib/' + name, import.meta.url).href
@@ -39,4 +39,25 @@ test('blanks around a tag value are ignored', () => {
 
 test('connected-app tool names in capitals are carded', () => {
   for (const name of ['SEND_EMAIL', 'SEND_DRAFT', 'REPLY_TO_THREAD']) assert.deepEqual(classify('mcp__gmail__' + name, {}).categories, ['send'], name)
+})
+
+test('a long command takes time in step with its length', () => {
+  for (const unit of ['find ', 'rsync ', 'git ', '-git ', 'git -a ', '-git - ', 'netlify ', 'find -exec ', 'find ; -exec /', 'x\n']) {
+    const command = ('echo ' + unit.repeat(MAX_COMMAND)).slice(0, MAX_COMMAND - 1)
+    const times = [0, 1, 2].map(() => { const t = performance.now(); classify('Bash', { command }); return performance.now() - t })
+    assert.ok(Math.min(...times) < 100, unit + ': ' + Math.min(...times) + ' ms')
+  }
+})
+
+test('git options with any kind of value, and pairs inside one command', () => {
+  for (const command of ['git status', 'git -C - status', 'git -C fixture status', 'git -c a=b --no-pager status', '/usr/bin/GIT -C - Status', 'git\n-C\n-\nstatus -s']) {
+    assert.ok(gitRuns(command, 'status'), command)
+  }
+  for (const command of ['git log status', 'git - status', 'digit status', 'git -C a b status', 'git', 'git statusline']) assert.ok(!gitRuns(command, 'status'), command)
+  const pair = [/\bseek\b/g, /(?<=\s)-print/g]
+  for (const text of ['seek . -print', 'seek a; seek b -print', 'seek\n-print', '-print seek -print']) assert.ok(inOneCommand(text, ...pair), text)
+  for (const text of ['seek a; ls -print', '-print seek', 'seek x-print', 'seek a\nb -print', '']) assert.ok(!inOneCommand(text, ...pair), text)
+  for (const [command, found] of [['git push', ['send']], ['git -C - push', ['send']], ['git log; push', []], ['vercel --cwd a deploy', ['spin']], ['netlify status; echo deploy', []]]) {
+    assert.deepEqual(classify('Bash', { command }).categories, found, command)
+  }
 })

@@ -10,8 +10,48 @@ const REMOVERS = ['rm', 'mv', 'unlink', 'rmdir']
 const SHELL_TOOLS = ['Bash']
 const CATEGORIES = ['send', 'spend', 'spin', 'scrub']
 
+// Marks are found once each and then paired. One pattern with an open middle ("find ... -delete")
+// rescans the rest of the line from every "find" in it, which takes seconds on a long line.
+
+/** Is there a `start` with an `action` after it in the same command? `gap` is how many characters
+ * just before the action (its blank) may themselves end a command. */
+export function inOneCommand(text, start, action, ends = /[\n;&|]/g, gap = 1) {
+  const starts = Array.from(text.matchAll(start), (m) => m.index + m[0].length)
+  if (!starts.length) return false
+  let stops = null
+  let s = 0
+  let e = 0
+  let last = -1 // the nearest start before the action has the least in between
+  for (const m of text.matchAll(action)) {
+    while (s < starts.length && starts[s] <= m.index) { last = starts[s]; s += 1 }
+    if (last < 0) continue
+    if (!stops) stops = Array.from(text.matchAll(ends), (x) => x.index)
+    while (e < stops.length && stops[e] < last) e += 1
+    if (e === stops.length || stops[e] >= m.index - gap) return true
+  }
+  return false
+}
+
+/** Does a `git`, after its own options, run `verb`? An option may be followed by one value of any
+ * shape (`-C -` names a folder called "-"). Read word by word, once. */
+export function gitRuns(text, verb) {
+  const [NO, OPTION, VALUE] = [0, 1, 2] // what may come next: nothing of git's, an option, an option or a value
+  const runs = new RegExp('^' + verb + '\\b', 'i')
+  let state = NO
+  for (const word of text.split(/\s+/)) {
+    if (state && runs.test(word)) return true
+    if (state && word.startsWith('-') && word.length > 1) state = VALUE
+    else state = state === VALUE ? OPTION : NO
+    if (!state && /\bgit$/i.test(word)) state = OPTION
+  }
+  return false
+}
+
 // Always SCRUB: deletion whose targets are computed elsewhere (not provable from the command line).
-const ALWAYS_SCRUB = /\bfind\b[^\n;&|]*\s-(?:delete|exec(?:dir)?\s+(?:\S*\/)?(?:rm|unlink|rmdir)\b)|\brsync\b[^\n;&|]*\s--(?:del\b|delete|remove-source-files)|\bgit\s+(?:-\S+\s+(?:[^\s-]\S*\s+)?)*clean\b/i
+const FIND = [/\bfind\b/gi, /(?<=\s)-(?:delete|exec(?:dir)?\s+(?:\S*\/)?(?:rm|unlink|rmdir)\b)/gi]
+const RSYNC = [/\brsync\b/gi, /(?<=\s)--(?:del\b|delete|remove-source-files)/gi]
+const alwaysScrub = (text) => inOneCommand(text, ...FIND) || inOneCommand(text, ...RSYNC) || gitRuns(text, 'clean')
+
 // A longer command is not read: it gets a card as an unreadable one. The patterns slow down with
 // length, and a hook that runs too long shows no card.
 export const MAX_COMMAND = 50000
@@ -39,9 +79,10 @@ export const DEFAULT_RULES = [
   { id: 'jobs', category: 'spin', tool: '*job*create*' },
   {
     id: 'deploy', category: 'spin', tool: 'Bash',
-    command: /\b(?:netlify|vercel|fly(?:ctl)?|firebase|wrangler|railway)\s+(?:(?=\S)[^\n;&|]*\s)?(?:deploy|publish)\b|\b(?:npm|pnpm|yarn)\s+(?:run\s+)?(?:deploy|publish)\b|\bkubectl\s+(?:apply|create|rollout)\b|\bterraform\s+apply\b|\bdocker\s+(?:push|stack\s+deploy)\b/i,
+    command: /\b(?:npm|pnpm|yarn)\s+(?:run\s+)?(?:deploy|publish)\b|\bkubectl\s+(?:apply|create|rollout)\b|\bterraform\s+apply\b|\bdocker\s+(?:push|stack\s+deploy)\b/i,
+    inOne: [/\b(?:netlify|vercel|fly(?:ctl)?|firebase|wrangler|railway)\s+(?=\S)/gi, /(?<=\s)(?:deploy|publish)\b/gi],
   },
-  { id: 'push', category: 'send', tool: 'Bash', command: /\bgit\s+(?:-[^\n;&|]*\s)?push\b|\bgh\s+(?:pr\s+(?:create|merge)|release\s+create)\b/i },
+  { id: 'push', category: 'send', tool: 'Bash', command: /\bgh\s+(?:pr\s+(?:create|merge)|release\s+create)\b/i, inOne: [/\bgit\s+(?=-|push\b)/gi, /(?<=\s)push\b/gi] },
   { id: 'terminal-jobs', category: 'spin', tool: 'Bash', command: /\bcrontab\b/i },
 ]
 
@@ -195,7 +236,7 @@ function normalizePath(p) {
 export function scrubs(command, { roots = [], cwd = null } = {}) {
   const raw = command.replace(/\\\r?\n/g, '')
   const unquoted = raw.replace(/['"\\]/g, '')
-  if (ALWAYS_SCRUB.test(unquoted)) return true
+  if (alwaysScrub(unquoted)) return true
   let segments = []
   let lexFailed = false
   try { segments = lex(raw) } catch { lexFailed = true }
@@ -260,7 +301,7 @@ export function classify(tool, args, { roots = [], cwd = null, scrubEnabled = tr
   const tooLong = (tool === 'Bash' || tool === 'PowerShell') && command.length > MAX_COMMAND
   for (const rule of DEFAULT_RULES) {
     if (!globToRegex(rule.tool).test(ruleTool)) continue
-    if (rule.command && !tooLong && !rule.command.test(command)) continue
+    if (rule.command && !tooLong && !rule.command.test(command) && !(rule.inOne && inOneCommand(command, ...rule.inOne))) continue
     found.add(rule.category)
   }
   let cantParse = false

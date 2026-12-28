@@ -4,7 +4,7 @@
 
 - Connected-app tools with capital letters in their names (`connectors__gmail__SEND_EMAIL`) now get a card, and your `deny` and `locks` rules match them.
 - Tools that send a draft or reply to a thread (`SEND_DRAFT`, `REPLY_TO_THREAD`) get a card.
-- Long runs of blanks in a reply, or of options in a terminal command, no longer stall the plugin. The same fix is in the Claude Code plugin (now 0.1.1).
+- Long runs of blanks in a reply, or of options in a terminal command, no longer stall the plugin. Neither does a long command that repeats words such as `find` or `git`. The same fix is in the Claude Code plugin (now 0.1.1).
 - A terminal command over 50,000 characters is not parsed. It gets a card that says so.
 - README: a Known limits section. It now says that a card nobody answers means Hermes does not run the call, and that the Desktop canvas is drawn over the app, not behind the chat.
 - Added `SECURITY.md` and CI on Linux and macOS.
