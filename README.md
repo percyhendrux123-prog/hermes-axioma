@@ -2,7 +2,7 @@
 
 > **Part of the seat**, a collection of Hermes plugins that work together: watch, decide, act, prove, hand off. This one covers **decide**: it marks what deserves a second look. [See the whole collection](https://github.com/percyhendrux123-prog#the-seat-a-collection-of-hermes-plugins).
 
-Inline signal color for Hermes Agent · MIT · v0.6.0
+Inline signal color for Hermes Agent · MIT · v0.6.1
 
 The agent writes its normal reply. Axioma colors only the few phrases inside it that deserve your
 attention before you act, and puts a word next to each one so the meaning never depends on color.
@@ -213,7 +213,8 @@ above apply in full.
 
 ## How the agent learns to mark
 
-Through Hermes's `pre_llm_call` hook the plugin adds a short guidance block to each turn (the full
+Through Hermes's `pre_llm_call` hook the plugin adds a short guidance block once per chat (again after
+a compression drops it, or when a chat moves to Desktop; the full
 text is `GUIDANCE` in [axioma/signal.py](axioma/signal.py)). It teaches the markup from the Axiōma
 Signal Spec v0.1:
 

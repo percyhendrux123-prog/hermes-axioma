@@ -96,8 +96,12 @@ class HostTests(unittest.TestCase):
         plugin_root = home / 'plugins'
         plugin_root.mkdir()
         (plugin_root / 'hermes-axioma').symlink_to(ROOT, target_is_directory=True)
+        # HERMES_DISABLE_LAZY_INSTALLS: a host module imported for the first time here (for example
+        # under a bare `python -m unittest` child) runs hermes_bootstrap, which would otherwise build
+        # a full ~680 MB dependency environment inside this temporary home and leak it.
         self.enterContext(patch.dict(os.environ, {'HERMES_HOME': str(home),
-                                                  'HERMES_BUNDLED_PLUGINS': str(home / 'none')}))
+                                                  'HERMES_BUNDLED_PLUGINS': str(home / 'none'),
+                                                  'HERMES_DISABLE_LAZY_INSTALLS': '1'}))
         self.manager = plugins.PluginManager()
         manifests = self.manager._scan_directory(plugin_root, source='user')
         self.assertEqual(len(manifests), 1)
