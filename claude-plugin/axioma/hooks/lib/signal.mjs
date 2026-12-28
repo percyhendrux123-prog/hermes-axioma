@@ -52,21 +52,35 @@ const KIND = '(signal|whisper)'
 // bracket that holds the keyword; a broken tag whose ']' never comes before the next '[' or the
 // end of the line.
 const TAG = new RegExp(
-  '\\[' + W + '(?:(?<close>\\\\*\\/)' + W + '(?<ckind>signal|whisper)' + W + '(?:[^A-Za-z0-9\\]\\[\\n][^\\]\\[\\n]*)?' +
-    '|(?<okind>signal|whisper)' + W + ':' + W + '(?<value>[^\\]\\[\\n\\s][^\\]\\[\\n]*?)' +
-    '|(?<wkind>signal|whisper)' + W + ':?' +
+  '\\[' + W + '(?:(?<close>\\\\*\\/)' + W + '(?<ckind>signal|whisper)(?:[^A-Za-z0-9\\]\\[\\n][^\\]\\[\\n]*)?' +
+    '|(?<okind>signal|whisper)' + W + ':' + W + '(?<value>[^\\]\\[\\n\\s\\u200b-\\u200d\\u2060\\ufeff][^\\]\\[\\n]*)' +
+    '|(?<wkind>signal|whisper)' + W + '(?::' + W + ')?' +
     '|(?<skind>signal|whisper)(?:[\\s=\\\\\\uff1a][^\\]\\[\\n]*)' +
-    '|(?<lkind>signal|whisper)[^A-Za-z0-9:\\]\\[\\n][^\\]\\[\\n]*)' + W + '\\]' +
+    '|(?<lkind>signal|whisper)[^A-Za-z0-9:\\]\\[\\n][^\\]\\[\\n]*)\\]' +
   '|\\[' + W + '(?:(?<bclose>\\\\*\\/)' + W + ')?(?<bkind>signal|whisper)(?![A-Za-z0-9])' +
     '(?:[ \\t]*[:=\\\\\\uff1a][ \\t]*[^\\s\\[\\]]*)?(?=[^\\]\\[\\n]*(?:\\[|$))',
   'gi',
 )
-const STRICT_OPEN = new RegExp('\\[' + W + KIND + W + ':' + W + '([^\\]\\[\\n]+?)' + W + '\\]', 'i')
+// What W matches, to trim a captured value. Two runs of W must never sit side by side in a pattern.
+const EDGE = /[\s\u200b-\u200d\u2060\ufeff]/
+function trimEdges(value) {
+  let a = 0
+  let b = value.length
+  while (a < b && EDGE.test(value[a])) a += 1
+  while (b > a && EDGE.test(value[b - 1])) b -= 1
+  return value.slice(a, b)
+}
+// The value group keeps its surrounding blanks; strictValue() trims them.
+const STRICT_OPEN = new RegExp('\\[' + W + KIND + W + ':([^\\]\\[]*)\\]', 'i')
+function strictValue(kind, raw) {
+  const value = trimEdges(raw)
+  return value.includes('\n') ? null : parseValue(kind.toLowerCase(), value)
+}
 const STRICT_CLOSE = new RegExp('\\[' + W + '\\\\*\\/' + W + KIND + W + '\\]', 'i')
 // A tag a truncated stream cut off: an opener or closer whose ']' never came, or a keyword prefix
 // at the very end of the reply.
 const CUT_TAG = new RegExp('\\[' + W + '(?:\\\\*\\/' + W + '(?:signal|whisper)(?![A-Za-z0-9])|(?:signal|whisper)' + W + ':)[^\\]\\[\\n]*(?=\\[|$)', 'im')
-const CUT_END = /\[[ \t]*\/?[ \t]*(?:sig(?:n(?:a(?:l)?)?)?|whi(?:s(?:p(?:e(?:r)?)?)?)?)[ \t]*$/i
+const CUT_END = /\[[ \t]*(?:\/[ \t]*)?(?:sig(?:n(?:a(?:l)?)?)?|whi(?:s(?:p(?:e(?:r)?)?)?)?)[ \t]*$/i
 const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]/g
 const BRACKET = /\[[^\[\]\n]*\]?/g
 const FENCE = /^[ \t]*(?:(?:>|[-+*]|\d{1,9}[.)])[ \t]*)*(`{3,}|~{3,})(.*)$/
@@ -150,7 +164,7 @@ function segments(text) {
 function hasExact(piece) {
   if (STRICT_CLOSE.test(piece)) return true
   const re = new RegExp(STRICT_OPEN.source, 'gi')
-  for (const m of piece.matchAll(re)) if (parseValue(m[1].toLowerCase(), m[2])) return true
+  for (const m of piece.matchAll(re)) if (strictValue(m[1], m[2])) return true
   return false
 }
 
@@ -178,10 +192,10 @@ export function replyHasTags(text) {
 }
 
 const CODE_SPAN = new RegExp(
-  '\\[' + W + '(signal|whisper)' + W + ':' + W + '([^\\]\\[\\n]+?)' + W + '\\]([^\\[\\]\\n]*?)\\[' + W + '\\\\*\\/' + W + '\\1' + W + '\\]', 'gi')
+  '\\[' + W + '(signal|whisper)' + W + ':([^\\]\\[\\n]*)\\]([^\\[\\]\\n]*)\\[' + W + '\\\\*\\/' + W + '\\1' + W + '\\]', 'gi')
 
 function completeExactSpan(piece) {
-  for (const m of piece.matchAll(CODE_SPAN)) if (parseValue(m[1].toLowerCase(), m[2]) && m[3].trim()) return true
+  for (const m of piece.matchAll(CODE_SPAN)) if (strictValue(m[1], m[2]) && m[3].trim()) return true
   return false
 }
 
@@ -193,7 +207,7 @@ function splitTags(segment) {
     const g = m.groups
     tokens.push({ kind: 'text', text: segment.slice(pos, m.index) })
     if (g.close) tokens.push({ kind: 'close', tag: g.ckind.toLowerCase() })
-    else if (g.okind) tokens.push({ kind: 'open', tag: g.okind.toLowerCase(), value: g.value })
+    else if (g.okind) tokens.push({ kind: 'open', tag: g.okind.toLowerCase(), value: trimEdges(g.value) })
     else if (g.skind) tokens.push({ kind: 'open', tag: g.skind.toLowerCase(), value: '', strong: true })
     else if (g.bkind) {
       // Broken: the keyword goes; a broken closer still closes, a broken opener opens nothing.
@@ -248,7 +262,7 @@ function parseCodeChunk(chunk) {
   const out = []
   let pos = 0
   for (const m of chunk.matchAll(CODE_SPAN)) {
-    const parsed = parseValue(m[1].toLowerCase(), m[2])
+    const parsed = strictValue(m[1], m[2])
     if (!parsed || !m[3].trim()) continue
     out.push(chunk.slice(pos, m.index))
     out.push({ span: true, tag: m[1].toLowerCase(), level: parsed.level, reason: parsed.reason, why: parsed.params.why, check: parsed.params.check, text: m[3], code: true })
@@ -361,7 +375,7 @@ export function scrubJoined(text) {
   for (let i = 0; i < 4; i += 1) {
     const next = segments(out).map(([code, piece]) => {
       if (code || piece === '\n') return piece
-      return piece.replace(new RegExp(STRICT_CLOSE.source, 'gi'), '').replace(new RegExp(STRICT_OPEN.source, 'gi'), (all, k, v) => (parseValue(k.toLowerCase(), v) ? '' : all))
+      return piece.replace(new RegExp(STRICT_CLOSE.source, 'gi'), '').replace(new RegExp(STRICT_OPEN.source, 'gi'), (all, k, v) => (strictValue(k, v) ? '' : all))
     }).join('')
     if (next === out) break
     out = next

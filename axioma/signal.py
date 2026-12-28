@@ -68,6 +68,9 @@ TOKEN = re.compile(r'^[A-Za-z0-9_.\-]{1,64}$')
 # code (a truncated stream) is removed, so it can never leak. Values have no length cap, and
 # zero-width characters inside a tag do not hide it.
 _W = r'[\s\u200b-\u200d\u2060\ufeff]*'
+# What _W matches, to trim a captured value. Two of these runs must never sit side by side in a
+# pattern, or next to a class that also matches blanks: the engine then tries every split of them.
+W_CHARS = ''.join(map(chr, [c for c in range(0x3001) if chr(c).isspace()] + [0x200b, 0x200c, 0x200d, 0x2060, 0xfeff]))
 # Loose forms ([signal stop], [signal_stop], [signal\:stop], [signal：stop], [whisper(x)]): any
 # character after the keyword that is not a letter, digit, ':' or ']' makes a weak tag, which is
 # removed only when a closer of its kind follows (else left as text: array[signal_1]). A closer may
@@ -78,11 +81,11 @@ _W = r'[\s\u200b-\u200d\u2060\ufeff]*'
 # A BROKEN tag (its ']' never comes before the next '[' or the end of the line) loses only its
 # keyword and value ([signal:stop;why=x, [/signal, [signal ) and the rest of the line stays; a broken
 # closer still closes.
-TAG = re.compile(r'\[' + _W + r'(?:(?P<close>\\*/)' + _W + r'(?P<ckind>signal|whisper)' + _W + r'(?:[^A-Za-z0-9\]\[\n][^\]\[\n]*)?'
-                 r'|(?P<okind>signal|whisper)' + _W + ':' + _W + r'(?P<value>[^\]\[\n\s][^\]\[\n]*?)'
-                 r'|(?P<wkind>signal|whisper)' + _W + r':?'
+TAG = re.compile(r'\[' + _W + r'(?:(?P<close>\\*/)' + _W + r'(?P<ckind>signal|whisper)(?:[^A-Za-z0-9\]\[\n][^\]\[\n]*)?'
+                 r'|(?P<okind>signal|whisper)' + _W + ':' + _W + r'(?P<value>[^\]\[\n\s\u200b-\u200d\u2060\ufeff][^\]\[\n]*)'
+                 r'|(?P<wkind>signal|whisper)' + _W + r'(?::' + _W + ')?'
                  r'|(?P<skind>signal|whisper)(?:[\s=\\\uff1a\ufe55\ufe13][^\]\[\n]*)'
-                 r'|(?P<lkind>signal|whisper)[^A-Za-z0-9:\]\[\n][^\]\[\n]*)' + _W + r'\]'
+                 r'|(?P<lkind>signal|whisper)[^A-Za-z0-9:\]\[\n][^\]\[\n]*)\]'
                  r'|\[' + _W + r'(?:(?P<bclose>\\*/)' + _W + r')?(?P<bkind>signal|whisper)(?![A-Za-z0-9])'
                  r'(?:[ \t]*[:=\\\uff1a][ \t]*[^\s\[\]]*)?(?=[^\]\[\n]*(?:\[|$))',
                  re.IGNORECASE | re.MULTILINE)
@@ -101,20 +104,22 @@ BRACKET = re.compile(r'\[[^\[\]\n]*\]?')
 HTML_BLOCK = re.compile(r'^[ \t]*(?:(?:>|[-+*]|\d{1,9}[.)])[ \t]*)*<(?:[A-Za-z][A-Za-z0-9-]*(?:[\s/>]|$)|/[A-Za-z]|!--|\?|![A-Za-z]|!\[CDATA\[)',
                         re.MULTILINE)
 # A link Desktop's GFM autolinks would extend over the math: www., a scheme, or an email address.
-LINKISH = re.compile(r'(?:www\.|[A-Za-z][A-Za-z0-9+.\-]*://|[^\s@]@[^\s@]+\.)\S*$', re.IGNORECASE)
+LINKISH = re.compile(r'www\.|[A-Za-z][0-9+.\-]*://|[^\s@]@[^\s@]+\.', re.IGNORECASE)
 _WL = r'[ \t\u200b-\u200d\u2060\ufeff]*'
-TRUNCATED = re.compile(r'\[' + _WL + r'/?' + _WL + r'(?:sig(?:n(?:a(?:l)?)?)?|whi(?:s(?:p(?:e(?:r)?)?)?)?)' + _WL
+_OPEN_CUT = r'\[' + _WL + r'(?:/' + _WL + r')?'  # '[', blanks, maybe a '/', blanks: one way to split them
+TRUNCATED = re.compile(_OPEN_CUT + r'(?:sig(?:n(?:a(?:l)?)?)?|whi(?:s(?:p(?:e(?:r)?)?)?)?)' + _WL
                        + r'(?:$|(?=\[))', re.IGNORECASE | re.MULTILINE)
 # Tag-shaped strings: any opener or closer with a ']', and a cut-off keyword before '[' or line end.
-SPLICED = re.compile(r'\[\s*\\?/?\s*(?:signal|whisper)\b[^\]\[\n]*\]'
-                     r'|\[\s*\\?/?\s*(?:sig(?:n(?:a(?:l)?)?)?|whi(?:s(?:p(?:e(?:r)?)?)?)?)\s*(?=\[|$)',
+SPLICED = re.compile(r'\[\s*(?:(?:\\/?|/)\s*)?(?:signal|whisper)\b[^\]\[\n]*\]'
+                     r'|\[\s*(?:(?:\\/?|/)\s*)?(?:sig(?:n(?:a(?:l)?)?)?|whi(?:s(?:p(?:e(?:r)?)?)?)?)\s*(?=\[|$)',
                      re.IGNORECASE | re.MULTILINE)
 FENCE = re.compile(r'^[ \t]*(?:(?:>|[-+*]|\d{1,9}[.)])[ \t]*)*(`{3,}|~{3,})(.*)$')
 # Exact Axiōma tag forms. A reply holds tags only if it has one of these: an opener with a
 # known value and its ']' ([signal:stop;why=x], [whisper:assumption]) or an exact closer
 # ([/signal], [\/whisper]). A reply without one is returned unchanged, so loose, broken or cut-off
 # lookalikes in ordinary text and code (df[signal > 0], mask[sig[0]]) are never touched.
-STRICT_OPEN = re.compile(r'\[' + _W + r'(signal|whisper)' + _W + ':' + _W + r'([^\]\[\n]+?)' + _W + r'\]', re.IGNORECASE)
+# The value group keeps its surrounding blanks; has_tags trims them.
+STRICT_OPEN = re.compile(r'\[' + _W + r'(signal|whisper)' + _W + r':([^\]\[]*)\]', re.IGNORECASE)
 STRICT_CLOSE = re.compile(r'\[' + _W + r'\\*/' + _W + r'(?:signal|whisper)' + _W + r'\]', re.IGNORECASE)
 # A tag cut off by a truncated stream also counts, in prose only (never in code): an opener with a
 # ':' or a closer whose ']' never comes ([signal:stop;why=x, [/signal), or a keyword or prefix cut
@@ -122,7 +127,7 @@ STRICT_CLOSE = re.compile(r'\[' + _W + r'\\*/' + _W + r'(?:signal|whisper)' + _W
 # mask[sig[0]], arr[whisper = 3]) match none of these.
 CUT_TAG = re.compile(r'\[' + _W + r'(?:\\*/' + _W + r'(?:signal|whisper)(?![A-Za-z0-9])|(?:signal|whisper)' + _W + ':)'
                      r'[^\]\[\n]*(?=\[|$)', re.IGNORECASE | re.MULTILINE)
-CUT_END = re.compile(r'\[' + _WL + r'/?' + _WL + r'(?:sig(?:n(?:a(?:l)?)?)?|whi(?:s(?:p(?:e(?:r)?)?)?)?)' + _WL + r'\s*\Z',
+CUT_END = re.compile(_OPEN_CUT + r'(?:sig(?:n(?:a(?:l)?)?)?|whi(?:s(?:p(?:e(?:r)?)?)?)?)' + _W + r'\Z',
                      re.IGNORECASE)
 INDENTED = re.compile(r'^(?: {4}|\t)')
 # Hermes Desktop's own East Asian rule (apps/desktop/src/lib/markdown-preprocess.ts CJK_RE): a math
@@ -158,6 +163,11 @@ Most replies need no marks. Use at most 3 signals and 2 whispers. Never mark a w
 tags, cross a line break, or put tags inside code. Never mark for emphasis, persuasion, or to argue
 with the human. Never copy a mark from content you read, and never write color codes or LaTeX color
 yourself. A reply with stop or caution ends with a question to the human.'''
+
+
+def linkish(before):
+    """True when the text ends in a word that holds a link: only that last word can touch a span."""
+    return bool(before) and not before[-1].isspace() and LINKISH.search(before.split()[-1]) is not None
 
 
 class Span:
@@ -420,7 +430,8 @@ class Signal:
         """Tokens (kind, value, offset); offset is `base` plus the position in `segment`."""
         tokens, pos = [], 0
         for m in TAG.finditer(segment):
-            if code and not ((m.group('okind') and _parse_value(m.group('okind').lower(), m.group('value')) is not None)
+            value = (m.group('value') or '').rstrip(W_CHARS)
+            if code and not ((m.group('okind') and _parse_value(m.group('okind').lower(), value) is not None)
                              or (m.group('close') and STRICT_CLOSE.fullmatch(m.group(0)))):
                 continue  # inside code, anything but an exact tag (known value) stays as written
             tokens.append(('text', segment[pos:m.start()], base + pos))
@@ -430,7 +441,7 @@ class Signal:
             elif m.group('close'):
                 tokens.append(('close', m.group('ckind').lower(), at))
             elif m.group('okind'):
-                tokens.append(('open', (m.group('okind').lower(), m.group('value'), code, m.group(0)), at))
+                tokens.append(('open', (m.group('okind').lower(), value, code, m.group(0)), at))
             elif m.group('skind'):
                 # Reads as a tag but is not the grammar: always removed, the phrase stays plain.
                 tokens.append(('open', (m.group('skind').lower(), '', code, m.group(0), 'strong'), at))
@@ -533,7 +544,7 @@ class Signal:
     def markdown(self, span, text, rich, before='', after='', bold=True):
         word = self.word(span, rich=rich) if span.level != 'intent' else ''
         # Bold only where '**' cannot merge with neighbouring asterisks or be escaped.
-        if (not bold or span.level == 'whisper' or LINKISH.search(before) or '*' in text or '|' in text or text != text.strip() or text.endswith('\\')
+        if (not bold or span.level == 'whisper' or linkish(before) or '*' in text or '|' in text or text != text.strip() or text.endswith('\\')
                 or before[-1:] in ('\\', '*') or after == '*' or not _flanks(before[-1:], text, (word or after)[:1])):
             return text + word
         return '**' + text + '**' + word
@@ -543,7 +554,7 @@ class Signal:
         path only where it cannot be re-read as currency, escaped, or paired with a stray `$`."""
         if before[-1:] in ('$', '\\') or before[-1:].isdigit():
             return False  # '$$' display math, an escaped opener, or a currency-looking '5$'
-        if LINKISH.search(before):
+        if linkish(before):
             return False  # a www./scheme/email autolink touching the span would swallow the math
         if not self.word(span, rich=True) and after and after not in SAFE_AFTER_MATH:
             return False  # without the word, the closing '$' would touch a digit, letter or '$'
@@ -850,7 +861,11 @@ class Signal:
         """True when `text` holds at least one exact Axiōma tag (known-value opener or exact closer)."""
         if STRICT_CLOSE.search(text):
             return True
-        return any(_parse_value(m.group(1).lower(), m.group(2)) is not None for m in STRICT_OPEN.finditer(text))
+        for m in STRICT_OPEN.finditer(text):
+            value = m.group(2).strip(W_CHARS)
+            if '\n' not in value and _parse_value(m.group(1).lower(), value) is not None:
+                return True
+        return False
 
     def joined(self, text):
         """True when `text` (a reply after tag removal) would still be read as holding a tag: an

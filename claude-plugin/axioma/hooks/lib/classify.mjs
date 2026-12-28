@@ -11,7 +11,10 @@ const SHELL_TOOLS = ['Bash']
 const CATEGORIES = ['send', 'spend', 'spin', 'scrub']
 
 // Always SCRUB: deletion whose targets are computed elsewhere (not provable from the command line).
-const ALWAYS_SCRUB = /\bfind\b[^\n;&|]*\s-(?:delete|exec(?:dir)?\s+(?:\S*\/)?(?:rm|unlink|rmdir)\b)|\brsync\b[^\n;&|]*\s--(?:del\b|delete|remove-source-files)|\bgit\s+(?:-\S+\s+(?:\S+\s+)?)*clean\b/i
+const ALWAYS_SCRUB = /\bfind\b[^\n;&|]*\s-(?:delete|exec(?:dir)?\s+(?:\S*\/)?(?:rm|unlink|rmdir)\b)|\brsync\b[^\n;&|]*\s--(?:del\b|delete|remove-source-files)|\bgit\s+(?:-\S+\s+(?:[^\s-]\S*\s+)?)*clean\b/i
+// A longer command is not read: it gets a card as an unreadable one. The patterns slow down with
+// length, and a hook that runs too long shows no card.
+export const MAX_COMMAND = 50000
 
 // Rules. `tool` is a glob matched case-insensitively against Claude Code's tool name (an MCP tool
 // is mcp__server__tool). `command` is a regex over the Bash command.
@@ -34,7 +37,7 @@ export const DEFAULT_RULES = [
   { id: 'jobs', category: 'spin', tool: '*job*create*' },
   {
     id: 'deploy', category: 'spin', tool: 'Bash',
-    command: /\b(?:netlify|vercel|fly(?:ctl)?|firebase|wrangler|railway)\s+(?:[^\n;&|]*\s)?(?:deploy|publish)\b|\b(?:npm|pnpm|yarn)\s+(?:run\s+)?(?:deploy|publish)\b|\bkubectl\s+(?:apply|create|rollout)\b|\bterraform\s+apply\b|\bdocker\s+(?:push|stack\s+deploy)\b/i,
+    command: /\b(?:netlify|vercel|fly(?:ctl)?|firebase|wrangler|railway)\s+(?:(?=\S)[^\n;&|]*\s)?(?:deploy|publish)\b|\b(?:npm|pnpm|yarn)\s+(?:run\s+)?(?:deploy|publish)\b|\bkubectl\s+(?:apply|create|rollout)\b|\bterraform\s+apply\b|\bdocker\s+(?:push|stack\s+deploy)\b/i,
   },
   { id: 'push', category: 'send', tool: 'Bash', command: /\bgit\s+(?:-[^\n;&|]*\s)?push\b|\bgh\s+(?:pr\s+(?:create|merge)|release\s+create)\b/i },
   { id: 'terminal-jobs', category: 'spin', tool: 'Bash', command: /\bcrontab\b/i },
@@ -196,7 +199,8 @@ export function scrubs(command, { roots = [], cwd = null } = {}) {
   try { segments = lex(raw) } catch { lexFailed = true }
   if (lexFailed) return /\b(?:rm|mv|unlink|rmdir)\b/i.test(unquoted) || /(?:^|[;&|(\n]|\$\()\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*[$`]/.test(raw)
   if (segments.some(namedByExpansion)) return true
-  const all = segments.flat()
+  // Once, not once per remove: a long chain of removes must not get quadratically slow.
+  const movesDir = segments.flat().some((w) => ['cd', 'pushd', 'popd'].includes(baseName(w.text).toLowerCase()))
   let seenCommand = false
   for (const words of segments) {
     const at = commandIndex(words)
@@ -230,7 +234,7 @@ export function scrubs(command, { roots = [], cwd = null } = {}) {
     }
     if (!roots.length) return true // workspace unknown is not evidence of containment
     if (!operands.length) return true // targets come from elsewhere
-    if (all.some((w) => ['cd', 'pushd', 'popd'].includes(baseName(w.text).toLowerCase()))) return true
+    if (movesDir) return true
     for (const operand of operands) {
       if (/[$*?~`{}[\]]/.test(operand)) return true
       if (!operand.startsWith('/') && !cwd) return true
@@ -251,13 +255,17 @@ export function classify(tool, args, { roots = [], cwd = null, scrubEnabled = tr
   const command = typeof args?.command === 'string' ? args.command.replace(/\\\r?\n/g, '') : ''
   // A PowerShell command is checked against the same send/spin command rules; SCRUB reads Bash only.
   const ruleTool = tool === 'PowerShell' ? 'Bash' : tool
+  const tooLong = (tool === 'Bash' || tool === 'PowerShell') && command.length > MAX_COMMAND
   for (const rule of DEFAULT_RULES) {
     if (!globToRegex(rule.tool).test(ruleTool)) continue
-    if (rule.command && !rule.command.test(command)) continue
+    if (rule.command && !tooLong && !rule.command.test(command)) continue
     found.add(rule.category)
   }
   let cantParse = false
-  if (scrubEnabled && SHELL_TOOLS.includes(tool) && command) {
+  if (scrubEnabled && SHELL_TOOLS.includes(tool) && tooLong) {
+    cantParse = true
+    found.add('scrub')
+  } else if (scrubEnabled && SHELL_TOOLS.includes(tool) && command) {
     cantParse = unparsed(command)
     if (scrubs(command, { roots, cwd }) || cantParse) found.add('scrub')
   }
