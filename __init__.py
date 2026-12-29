@@ -72,6 +72,14 @@ def register(ctx):
     ctx.register_hook('pre_tool_call', advisor.before)
     ctx.register_hook('post_tool_call', signal.observe)
     ctx.register_hook('post_approval_response', advisor.respond)
+
+    def _text(message):
+        content = message.get('api_content')
+        content = content if isinstance(content, str) else message.get('content')
+        if isinstance(content, list):
+            return ' '.join(str(p.get('text', '')) for p in content if isinstance(p, dict))
+        return content if isinstance(content, str) else ''
+
     def guidance(**kwargs):
         extra = ''
         if advisor.safe_surface() == 'desktop':
@@ -80,6 +88,13 @@ def register(ctx):
                      'affects="Who is affected"} (use light="stop" and green="What turns it green" '
                      'for stop). Plain text attributes, no quotes or braces inside values. '
                      'Advice only, never permission; do not duplicate the same signal in tags.')
+        # Once per chat: Hermes replays earlier injected context, so inject only when the guidance is
+        # not already in the history. That covers turn 1, a resumed session, a compressed one (the
+        # summary drops it) and a move to Desktop (its extra line is missing).
+        seen = [_text(m) for m in kwargs.get('conversation_history') or []
+                if isinstance(m, dict) and m.get('role') == 'user']
+        if any(GUIDANCE in t for t in seen) and (not extra or any(extra.strip() in t for t in seen)):
+            return None
         return {'context': GUIDANCE + extra}
 
     ctx.register_hook('pre_llm_call', guidance)

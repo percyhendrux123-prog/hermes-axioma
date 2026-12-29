@@ -1,7 +1,7 @@
 # DRAFT: upstream proposal for a final-authorization plugin seam
 
-**Status: draft only. Not filed.** Intended as a Nous Research hermes-agent issue. AXIOM and Percy
-decide whether and when it is filed. Observed against Hermes v0.22.5,
+**Status: draft only. Not filed.** Intended as a Nous Research hermes-agent issue. The maintainer
+decides whether and when it is filed. Observed against Hermes v0.22.5,
 `bf0203a794a07aac3ff764972ab9087baa4e4f4e`.
 
 ## Summary

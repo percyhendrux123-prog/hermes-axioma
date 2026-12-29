@@ -1,7 +1,7 @@
 {
   "name": "axiom-axioma",
   "displayName": "Axioma",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Colors the few phrases in Claude's reply that deserve a second look, and shows an advisory card before a send, spend, spin or scrub call. Advice only, never consent.",
   "author": {
     "name": "Deploy Axiom"

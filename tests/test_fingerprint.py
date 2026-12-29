@@ -301,7 +301,7 @@ class FingerprintFlow(unittest.TestCase):
                     self.assertTrue(out is None or line in out, out)
 
     def test_task_worker_signal_cut_at_a_space_still_verifies(self):
-        """A342 review (A343): a signal cut at 160 chars that ends on a space was sealed with the
+        """Review finding: a signal cut at 160 chars that ends on a space was sealed with the
         space, then stored without it, so verify reported a change that never happened."""
         from axioma.audit import plain_signal
         long_signal = 'x' * 159 + ' more words'

@@ -3,7 +3,7 @@
  * https://github.com/percyhendrux123-prog/hermes-axioma
  *
  * Three parts, each of which can be switched off on its own in
- * Settings → Plugins → Axiōma Desktop: the living caduceus behind the window,
+ * Settings → Plugins → Axiōma Desktop: the living caduceus drawn faintly over the window,
  * the side pane, and the status-bar readout. The two themes are only listed in
  * the theme picker; nothing selects them for you.
  *
@@ -711,7 +711,7 @@ function SettingsPage({ save }) {
   return jsxs('div', {
     className: 'flex max-w-xl flex-col p-4',
     children: [
-      line('Caduceus behind the window', jsx(Switch, { checked: prefs.background, onCheckedChange: v => set({ background: !!v }) })),
+      line('Caduceus over the window', jsx(Switch, { checked: prefs.background, onCheckedChange: v => set({ background: !!v }) })),
       line('Side pane (state and course changes)', jsx(Switch, { checked: prefs.pane, onCheckedChange: v => set({ pane: !!v }) })),
       line('Status-bar readout', jsx(Switch, { checked: prefs.chip, onCheckedChange: v => set({ chip: !!v }) })),
       line('Inline cards', jsx(Switch, { checked: prefs.inline, onCheckedChange: v => set({ inline: !!v }) })),

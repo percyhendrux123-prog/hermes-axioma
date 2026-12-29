@@ -170,7 +170,7 @@ class NeverLeakTests(Base):
             self.assertEqual(self.signal().transform(text, session_id='s', platform='cli'), '(empty reply)')
 
     def test_tags_inside_code_keep_the_word_and_never_markup(self):
-        # A229 pass 10: tags are parsed everywhere so a wrong code guess can't leak one; inside
+        # Review pass 10: tags are parsed everywhere so a wrong code guess can't leak one; inside
         # code a span is plain text plus its word, with no markup to break the code.
         text = 'Use `[signal:stop]x[/signal]` like this:\n```\n[signal:go]y[/signal]\n```\n[signal:caution]real[/signal]?'
         out = self.signal().transform(text, session_id='s', platform='telegram')
@@ -286,7 +286,7 @@ class WordsSettingTests(Base):
 
 
 class Pass9Findings(Base):
-    """Regressions for docs/review/pass-9.txt (fresh Claude reviewer, A229)."""
+    """Regressions for review pass 9."""
     SURFACES = ('cli', 'desktop', 'telegram', 'sms')
 
     def test_p2_1_fence_detection_follows_commonmark(self):
@@ -362,7 +362,7 @@ class Pass9Findings(Base):
 
 
 class Pass10Findings(Base):
-    """Regressions for docs/review/pass-10.txt (fresh Claude reviewer, A229)."""
+    """Regressions for review pass 10."""
     SURFACES = ('cli', 'desktop', 'telegram', 'sms')
 
     def test_p2_1_list_quote_and_indented_code_never_hide_a_stop(self):
@@ -431,7 +431,7 @@ class Pass10Findings(Base):
 
 
 class Pass11Findings(Base):
-    """Regressions for docs/review/pass-11.txt (fresh Claude reviewer, A229)."""
+    """Regressions for review pass 11."""
 
     def test_p2_1_a_dollar_inside_any_span_disables_the_math_path(self):
         for text in ('Export [signal:caution]$TOKEN to `env`[/signal], then [signal:stop]deploy to prod[/signal] now?',
@@ -475,7 +475,7 @@ class Pass11Findings(Base):
 
 
 class Pass12Findings(Base):
-    """Regressions for docs/review/pass-12.txt (fresh Claude Code reviewer, A229)."""
+    """Regressions for review pass 12."""
 
     def test_p2_1_a_tag_cut_off_mid_reply_is_removed_even_when_it_is_the_only_tag(self):
         for text in ('Plan:\n- migrate now [signal:stop;why=no_backup\n- then deploy', 'Plan [whisper:assumption\nnext line',
@@ -525,7 +525,7 @@ class Pass12Findings(Base):
 
 
 class Pass13Findings(Base):
-    """Regressions for docs/review/pass-13.txt (fresh Claude Code reviewer, A229)."""
+    """Regressions for review pass 13."""
 
     def test_p2_1_every_math_form_desktop_normalizes_disables_the_math_path(self):
         # @assistant-ui/react-streamdown normalizeMathDelimiters: \\{1,2}( ), \\{1,2}[ ], [/math], [/inline].
@@ -549,7 +549,7 @@ class Pass13Findings(Base):
 
 
 class Pass14Findings(Base):
-    """Regressions for docs/review/pass-14.txt (fresh Claude Code reviewer, A229)."""
+    """Regressions for review pass 14."""
 
     def test_p2_1_any_dollar_with_cjk_anywhere_disables_the_math_path(self):
         for text in ('It was $5 and is [signal:caution]rising fast[/signal] \u7ea6 $10 now?',
@@ -576,7 +576,7 @@ class Pass14Findings(Base):
 
 
 class Pass15Findings(Base):
-    """Regressions for docs/review/pass-15.txt (fresh Claude Code reviewer, A229)."""
+    """Regressions for review pass 15."""
 
     def test_p2_1_brackets_or_bang_in_a_span_never_take_the_math_path(self):
         for text in ('Careful: [signal:stop]see ![x[/signal] before merging', 'Run [signal:caution]step [2 of 3[/signal]?',
@@ -612,10 +612,10 @@ class Pass15Findings(Base):
             s = self.signal()
             out = s.transform(text, session_id='f', platform='sms')
             if out is None:
-                # A231: None means no exact tag and no cut-off tag in prose (code is never changed).
+                # None means no exact tag and no cut-off tag in prose (code is never changed).
                 self.assertFalse(s.prose_has_tags(s.prepare(text)) or s.cut_off(text), text)
                 continue
-            # A231: inside code, only exact tags are read; everything else stays as written.
+            # Inside code, only exact tags are read; everything else stays as written.
             got = ''.join(piece for code, piece in s.segments(out) if not code)
             # A valueless [signal] / [whisper] with no closer is a documented lookalike (array[signal]).
             got = re.sub(r'(?i)\[\s*(signal|whisper)\s*:?\s*\]', '', got)
@@ -637,7 +637,7 @@ class Pass15Findings(Base):
 
 
 class Pass16Findings(Base):
-    """Regressions for docs/review/pass-16.txt (fresh Claude Code reviewer, A229)."""
+    """Regressions for review pass 16."""
 
     def test_p2_1_a_stray_backtick_turns_the_math_path_off(self):
         for text in ('Type the ` key, then [signal:stop]delete the prod bucket[/signal] only after a backup?',
@@ -676,7 +676,7 @@ class Pass16Findings(Base):
 
 
 class Pass17Findings(Base):
-    """Regressions for docs/review/pass-17.txt (fresh Claude Code reviewer, A229)."""
+    """Regressions for review pass 17."""
 
     def test_p2_1_a_raw_html_block_turns_the_math_path_off(self):
         for text in ('<details>\n<summary>Plan</summary>\n[signal:caution]this touches billing[/signal]\n</details>',
@@ -710,7 +710,7 @@ class Pass17Findings(Base):
 
 
 class Pass18Findings(Base):
-    """Regressions for docs/review/pass-18.txt (fresh Claude Code reviewer, A229)."""
+    """Regressions for review pass 18."""
 
     def test_p2_1_a_dollar_before_a_non_ascii_digit_turns_the_math_path_off(self):
         for money in ('$\u0665\u0660', '$\u096b', '$\u0e55', '$\U0001d7d3'):
@@ -750,7 +750,7 @@ class Pass18Findings(Base):
 
 
 class Pass19Findings(Base):
-    """Regressions for docs/review/pass-19.txt (fresh Claude Code reviewer, A229)."""
+    """Regressions for review pass 19."""
     SURFACES = ('cli', 'desktop', 'telegram', 'sms')
     TAGISH = r'(?i)\[[\s\u200b-\u200d\u2060\ufeff\\]*/?[\s\u200b-\u200d\u2060\ufeff]*(?:signal|whisper)'
 
@@ -807,7 +807,7 @@ class Pass19Findings(Base):
 
 
 class Pass20Findings(Base):
-    """Regressions for docs/review/pass-20.txt (fresh Claude Code reviewer, A229)."""
+    """Regressions for review pass 20."""
     VISIBLE = re.compile(r'\x1b\[[0-9;]*m|\*\*|\$\\color\{#[0-9A-Fa-f]{6}\}\{|\\(?:underline|textsf|textbf|textit)\{|\}+\$')
 
     def test_p2_1_a_tag_spliced_across_the_plugins_own_styling_never_leaks(self):
@@ -858,7 +858,7 @@ class Pass20Findings(Base):
 
 
 class Pass21Findings(Base):
-    """Regressions for docs/review/pass-21.txt (fresh Claude Code reviewer, A229)."""
+    """Regressions for review pass 21."""
 
     def test_p2_1_a_lookalike_earlier_on_the_line_never_swallows_a_real_span(self):
         for text, kept, word in (('Call `buf[signal:x]` then [signal:stop]do not deploy[/signal].', 'buf[signal:x]', '(stop)'),
@@ -901,7 +901,7 @@ class Pass21Findings(Base):
 
 
 class Pass22Findings(Base):
-    """A231: docs/review/pass-22.txt P3. Untagged replies are never changed, and nothing inside
+    """Review pass 22. Untagged replies are never changed, and nothing inside
     code (fenced, indented, inline) is stripped; only exact tags are read there."""
     SURFACES = ('cli', 'tui', 'desktop', 'telegram', 'sms', '')
     REPROS = ('```python\nlong = df[signal > 0]\nshort = df[signal == -1]\n```',

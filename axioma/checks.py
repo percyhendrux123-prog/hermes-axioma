@@ -105,7 +105,9 @@ class Checks:
 
     def hard_red(self, tool, args):
         payload = json.dumps(args, sort_keys=True, ensure_ascii=False, default=str)
-        return any(fnmatchcase(tool, pattern) and regex.search(payload) for pattern, regex, kind in self.red_rules)
+        # Tool names match whatever their capitals are, as in Policy.classify.
+        return any(fnmatchcase(tool.lower(), pattern.lower()) and regex.search(payload)
+                   for pattern, regex, kind in self.red_rules)
 
     def apply(self, tool, args, card, categories=()):
         """Return (adjusted card, check results). `categories` comes from Policy.classify."""
@@ -157,7 +159,7 @@ class Checks:
                     good = False
                 results.append({'check': 'provider_credentials', 'pass': good})
         for rule in self.config.get('locks', []):
-            if fnmatchcase(tool, rule['tool']):
+            if fnmatchcase(tool.lower(), rule['tool'].lower()):
                 results.append({'check': 'device_lock', 'pass': lock_free(rule['path'])})
         failed_preflight = [r for r in results if not r['pass'] and not r['check'].startswith('downstream_')]
         if failed_preflight:

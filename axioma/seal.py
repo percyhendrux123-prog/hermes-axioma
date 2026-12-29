@@ -297,7 +297,7 @@ def compare_lines(fp, expected, pasted, labels=LABELS, prefixes=None, chrome=CHR
                             % (' and '.join(others), code))
     entries = []  # (pasted line number, kind, digest or None, cleaned line)
     for n, raw in enumerate(str(pasted).split('\n'), 1):
-        line = clean_line(CODE_SUFFIX.sub('', raw))
+        line = clean_line(CODE_SUFFIX.sub('', clean_line(raw)))  # blanks collapsed first: linear
         if not line or CODE_LINE.match(line):
             continue
         d = fp.line_digest(line)

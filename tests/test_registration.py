@@ -51,6 +51,17 @@ class RegistrationTests(unittest.TestCase):
             self.assertIn('axioma_card', ctx.hooks['pre_llm_call']()['context'])
             self.assertIsNone(ctx.hooks['transform_llm_output']('A', session_id='s', platform='cli'))
 
+            # Guidance is added once per chat, and again when the history no longer holds it.
+            hook = ctx.hooks['pre_llm_call']
+            sent = [{'role': 'user', 'content': 'hi\n\n' + guidance}]
+            self.assertIsNone(hook(conversation_history=sent))
+            self.assertIsNone(hook(conversation_history=[{'role': 'user', 'content': 'hi', 'api_content': guidance}]))
+            self.assertIsNone(hook(conversation_history=[
+                {'role': 'user', 'content': [{'type': 'text', 'text': guidance}, {'type': 'image'}]}]))
+            for lost in ([], [{'role': 'user', 'content': 'a summary'}], [{'role': 'assistant', 'content': guidance}],
+                         [None, {'role': 'user', 'content': None}]):
+                self.assertEqual(hook(conversation_history=lost)['context'], guidance)
+
 
 class Pass16Wording(unittest.TestCase):
     def test_tool_and_card_text_say_what_scrub_does_not_see(self):

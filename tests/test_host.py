@@ -96,8 +96,12 @@ class HostTests(unittest.TestCase):
         plugin_root = home / 'plugins'
         plugin_root.mkdir()
         (plugin_root / 'hermes-axioma').symlink_to(ROOT, target_is_directory=True)
+        # HERMES_DISABLE_LAZY_INSTALLS: a host module imported for the first time here (for example
+        # under a bare `python -m unittest` child) runs hermes_bootstrap, which would otherwise build
+        # a full ~680 MB dependency environment inside this temporary home and leak it.
         self.enterContext(patch.dict(os.environ, {'HERMES_HOME': str(home),
-                                                  'HERMES_BUNDLED_PLUGINS': str(home / 'none')}))
+                                                  'HERMES_BUNDLED_PLUGINS': str(home / 'none'),
+                                                  'HERMES_DISABLE_LAZY_INSTALLS': '1'}))
         self.manager = plugins.PluginManager()
         manifests = self.manager._scan_directory(plugin_root, source='user')
         self.assertEqual(len(manifests), 1)
@@ -253,6 +257,38 @@ class HostTests(unittest.TestCase):
                 self.assertEqual(len(prompts), 2, 'each card reached the human')
                 self.assertEqual(len(self.ran), 2)
 
+    def test_a_refused_card_does_not_back_a_green_signal(self):
+        for path in ('registry', 'native'):
+            with self.subTest(path=path):
+                self.ran.clear()
+                with self.human('deny', []):
+                    self.stage(path, {'text': 'SYNTHETIC'})
+                    self.call(path, self.name, {'text': 'SYNTHETIC'}, call='refused-' + path)
+                self.assertFalse(self.ran)
+                signal = self.manager._hooks['transform_llm_output'][0].__self__
+                self.assertFalse(signal.check_passed('refused-' + path, 'synthetic-session', ''))
+
+    def test_yes_to_the_card_is_not_yes_to_hermes_own_approval(self):
+        """A card for a terminal remove, then Hermes's own dangerous-command prompt. Saying yes to
+        the first and no to the second must leave the file in place."""
+        for path in ('registry', 'native'):
+            with self.subTest(path=path):
+                victim = Path(self.tmp.name) / ('victim-' + path)
+                victim.mkdir()
+                command = 'rm -rf ' + str(victim)
+                answers, prompts = iter(['once', 'deny']), []
+                stack = self.human('once', prompts)
+                from tools import approval
+                stack.enter_context(patch.object(
+                    approval, 'prompt_dangerous_approval',
+                    side_effect=lambda *a, **k: prompts.append(json.dumps([a, k], default=str)) or next(answers)))
+                with stack:
+                    self.call(path, 'terminal', {'command': command}, call='own-' + path)
+                self.assertEqual(len(prompts), 2, 'the card, then Hermes\'s own prompt')
+                self.assertIn('NO CARD', prompts[0])
+                self.assertNotIn('card code', prompts[1])
+                self.assertTrue(victim.is_dir())
+
     def test_question_and_proceed_survive_the_cli_approval_panel(self):
         """Hermes's CLI panel puts the description last and truncates it; ours leads with them."""
         import hermes_cli.cli_tui_mixin as mixin
@@ -292,7 +328,12 @@ class HostTests(unittest.TestCase):
         from axioma.advisor import Advisor
         from axioma.audit import Audit
         from gateway.config import PlatformConfig
-        from plugins.platforms.telegram.adapter import TelegramAdapter, _escape_mdv2, _strip_mdv2
+        from plugins.platforms.telegram.adapter import TelegramAdapter
+        try:  # Hermes moved the MarkdownV2 helpers out of the adapter module
+            from plugins.platforms.telegram.telegram_markdown import _escape_mdv2
+            from plugins.platforms.telegram.telegram_split import _strip_mdv2
+        except ImportError:
+            from plugins.platforms.telegram.adapter import _escape_mdv2, _strip_mdv2
         from plugins.platforms.discord.adapter import DiscordAdapter
         cls = next(getattr(mixin, n) for n in dir(mixin)
                    if hasattr(getattr(mixin, n), '_get_approval_display_fragments'))
@@ -375,7 +416,7 @@ class HostTests(unittest.TestCase):
                                 seen.replace(code, 'ZZZZ-ZZZZ' if code != 'ZZZZ-ZZZZ' else 'YYYY-YYYY')):
                         self.assertIn('MISMATCH', a.command('verify ' + code + '\n' + bad), bad[-80:])
 
-    # -- inline signal color through the real host seams (A229) --------------------------------
+    # -- inline signal color through the real host seams ---------------------------------------
     def transform(self, text, platform, turn='turn-1'):
         from types import SimpleNamespace
         from agent.turn_finalizer import apply_llm_output_transform

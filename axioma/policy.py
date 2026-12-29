@@ -14,11 +14,65 @@ from pathlib import Path
 # Host tools/cronjob_tools.py: run, run_now and trigger all fire a job immediately.
 CRON_ACTIONS = ['create', 'add', 'update', 'resume', 'run', 'run_now', 'trigger']
 REMOVERS = ('rm', 'mv', 'unlink', 'rmdir')
+# Marks are found once each and then paired. One pattern with an open middle ("find ... -delete")
+# rescans the rest of the line from every "find" in it, which takes seconds on a long line.
+ENDS_COMMAND = re.compile(r'[\n;&|]')
+
+
+def in_one_command(text, start, action, ends=ENDS_COMMAND, gap=1):
+    """Is there a `start` with an `action` after it in the same command? `gap` is how many
+    characters just before the action (its blank) may themselves end a command."""
+    starts, stops = [m.end() for m in start.finditer(text)], None
+    s = e = 0
+    last = -1  # the nearest start before the action has the least in between
+    for m in action.finditer(text) if starts else ():
+        while s < len(starts) and starts[s] <= m.start():
+            last, s = starts[s], s + 1
+        if last < 0:
+            continue
+        if stops is None:
+            stops = [x.start() for x in ends.finditer(text)]
+        while e < len(stops) and stops[e] < last:
+            e += 1
+        if e == len(stops) or stops[e] >= m.start() - gap:
+            return True
+    return False
+
+
+def git_runs(text, verb):
+    """Does a `git`, after its own options, run `verb`? An option may be followed by one value of any
+    shape (`-C -` names a folder called "-"). Read word by word, once."""
+    NO, OPTION, VALUE = 0, 1, 2  # what may come next: nothing of git's, an option, an option or a value
+    state = NO
+    for word in text.split():
+        low = word.lower()
+        if state and re.match(verb + r'\b', low):
+            return True
+        if state and low.startswith('-') and len(low) > 1:
+            state = VALUE
+        else:
+            state = OPTION if state == VALUE else NO
+        if not state and re.search(r'\bgit$', low):
+            state = OPTION
+    return False
+
+
+def _i(pattern):
+    return re.compile(pattern, re.IGNORECASE)
+
+
 # Always SCRUB: deletion whose targets are computed elsewhere (not provable from the command line).
-ALWAYS_SCRUB = re.compile(
-    r'\bfind\b[^\n;&|]*\s-(?:delete|exec(?:dir)?\s+(?:\S*/)?(?:rm|unlink|rmdir)\b)'
-    r'|\brsync\b[^\n;&|]*\s--(?:del\b|delete|remove-source-files)'
-    r'|\bgit\s+(?:-\S+\s+(?:\S+\s+)?)*clean\b', re.IGNORECASE)
+FIND = (_i(r'\bfind\b'), _i(r'(?<=\s)-(?:delete|exec(?:dir)?\s+(?:\S*/)?(?:rm|unlink|rmdir)\b)'))
+RSYNC = (_i(r'\brsync\b'), _i(r'(?<=\s)--(?:del\b|delete|remove-source-files)'))
+
+
+def always_scrub(text):
+    return in_one_command(text, *FIND) or in_one_command(text, *RSYNC) or git_runs(text, 'clean')
+
+
+# A longer command is not read: it gets a card as an unreadable one. The patterns above and below
+# slow down with length, and a hook that runs for too long is not a card.
+MAX_COMMAND = 50_000
 
 
 # Words after which the next word is still in command position (with their options skipped).
@@ -169,7 +223,7 @@ def strip_heredocs(command, consumers):
     """Drop a heredoc body only in ONE shape; otherwise return the command unchanged (every body is
     read as commands, which can only add notices, never remove them).
 
-    The one shape (AXIOM decision after review pass 14): the whole command is a single simple
+    The one shape (narrowed after review pass 14): the whole command is a single simple
     command on its first line, whose command word is in `consumers`, with exactly one heredoc
     (outside quotes and comments), no pipe, list, group, fd duplication or process substitution on
     that line (only plain words and `>`/`>>` file redirects), a closing delimiter that appears, an
@@ -284,6 +338,8 @@ DEFAULTS = [
     {'id': 'message-send', 'category': 'send', 'tool': 'send_message'},
     {'id': 'email-send', 'category': 'send', 'tool': '*send_email*'},
     {'id': 'message-connectors', 'category': 'send', 'tool': '*__send_message*'},
+    {'id': 'draft-send', 'category': 'send', 'tool': '*send_draft*'},
+    {'id': 'reply', 'category': 'send', 'tool': '*reply_to_*'},
     {'id': 'post', 'category': 'send', 'tool': '*create_post*'},
     {'id': 'post-message', 'category': 'send', 'tool': '*post_message*'},
     {'id': 'tweet', 'category': 'send', 'tool': '*post_tweet*'},
@@ -303,11 +359,14 @@ DEFAULTS = [
     {'id': 'agent', 'category': 'spin', 'tool': 'delegate_task', 'actions': ['spawn']},
     {'id': 'kanban', 'category': 'spin', 'tool': 'kanban_create'},
     {'id': 'deploy', 'category': 'spin', 'tool': 'terminal',
-     'command': r'\b(?:netlify|vercel|fly(?:ctl)?|firebase|wrangler|railway)\s+(?:[^\n;&|]*\s)?(?:deploy|publish)\b|\b(?:npm|pnpm|yarn)\s+(?:run\s+)?(?:deploy|publish)\b|\bkubectl\s+(?:apply|create|rollout)\b|\bterraform\s+apply\b|\bdocker\s+(?:push|stack\s+deploy)\b'},
+     'command': r'\b(?:npm|pnpm|yarn)\s+(?:run\s+)?(?:deploy|publish)\b|\bkubectl\s+(?:apply|create|rollout)\b|\bterraform\s+apply\b|\bdocker\s+(?:push|stack\s+deploy)\b',
+     'in_one': (_i(r'\b(?:netlify|vercel|fly(?:ctl)?|firebase|wrangler|railway)\s+(?=\S)'), _i(r'(?<=\s)(?:deploy|publish)\b'))},
     {'id': 'push', 'category': 'send', 'tool': 'terminal',
-     'command': r'\bgit\s+(?:-[^\n;&|]*\s)?push\b|\bgh\s+(?:pr\s+(?:create|merge)|release\s+create)\b'},
+     'command': r'\bgh\s+(?:pr\s+(?:create|merge)|release\s+create)\b',
+     'in_one': (_i(r'\bgit\s+(?=-|push\b)'), _i(r'(?<=\s)push\b'))},
     {'id': 'terminal-jobs', 'category': 'spin', 'tool': 'terminal',
-     'command': r'\bhermes\s+(?:cron|kanban)\s+(?:create|add)\b|\bcrontab\b|\bhermes\s+.*(?:chat|delegate)\b'},
+     'command': r'\bhermes\s+(?:cron|kanban)\s+(?:create|add)\b|\bcrontab\b',
+     'in_one': (_i(r'\bhermes\s+(?=\S)'), _i(r'(?:chat|delegate)\b'), re.compile(r'\n'), 0)},
 ]
 
 
@@ -328,7 +387,9 @@ class Policy:
         if set(remove) - ({r['id'] for r in DEFAULTS} | {'scrub'}):
             raise ValueError('unknown default rule id')
         self.scrub_enabled = 'scrub' not in remove
-        rules = [dict(r) for r in DEFAULTS if r['id'] not in remove] + add
+        kept = [r for r in DEFAULTS if r['id'] not in remove]
+        in_one = {r['id']: r['in_one'] for r in kept if 'in_one' in r}  # built-in rules only
+        rules = [{k: v for k, v in r.items() if k != 'in_one'} for r in kept] + add
         self.rules = []
         ids = set()
         for r in rules:
@@ -347,7 +408,7 @@ class Policy:
                 regex = re.compile(r['command'], re.IGNORECASE) if 'command' in r else None
             except (TypeError, re.error) as exc:
                 raise ValueError('invalid command regex') from exc
-            self.rules.append((dict(r), regex))
+            self.rules.append((dict(r), regex, in_one.get(r['id'])))
 
     @classmethod
     def lenient(cls, config):
@@ -379,8 +440,10 @@ class Policy:
 
     def classify(self, tool, args):
         found = set()
-        for rule, regex in self.rules:
-            if not fnmatchcase(tool, rule['tool']):
+        too_long = tool == 'terminal' and len(str(args.get('command', ''))) > MAX_COMMAND
+        for rule, regex, pair in self.rules:
+            # Connected-app tools carry the app's own capitals (connectors__gmail__SEND_EMAIL).
+            if not fnmatchcase(tool.lower(), rule['tool'].lower()):
                 continue
             if 'actions' in rule:
                 # Hermes trims + lowercases `action` before acting; delegate_task with no action spawns.
@@ -390,8 +453,10 @@ class Policy:
                     action = 'spawn'
                 if action not in [a.strip().lower() for a in rule['actions']]:
                     continue
-            if regex is not None and not regex.search(self._command(args)):
-                continue
+            if regex is not None and not too_long:
+                command = self._command(args)
+                if not regex.search(command) and not (pair and in_one_command(command, *pair)):
+                    continue
             found.add(rule['category'])
         if self.scrub_enabled and tool == 'terminal' and (self.scrubs(args) or self.unparsed(tool, args)):
             found.add('scrub')
@@ -416,6 +481,8 @@ class Policy:
         the card then says "could not parse" and is capped at CAUTION. Plain commands are untouched."""
         if not self.scrub_enabled or tool != 'terminal' or not isinstance(args, dict):
             return False
+        if len(str(args.get('command', ''))) > MAX_COMMAND:
+            return True
         command = self._stripped(args, NON_SHELL)
         if not re.search(r'[\'"\\$`*?\[{]', command):
             return False  # nothing quoted, escaped or expanded: the token walk reads it as written
@@ -439,7 +506,7 @@ class Policy:
         # Pre-check on the command with quotes/backslashes removed, so m""v and 'rm' still match.
         # Case-insensitive: macOS file systems run RM and MV as rm and mv.
         unquoted = re.sub(r'[\'"\\]', '', command)
-        if ALWAYS_SCRUB.search(unquoted):
+        if always_scrub(unquoted):
             return True
         # A command word that is itself an expansion ($DEL, ${a}m, $(...), `...`) can't be named.
         # A literal last path component ("$HOME/bin/tool", $VENV/bin/rm) still names the command,
@@ -471,25 +538,27 @@ class Policy:
         def command_name(t):
             # Subshells and substitutions: (cd, $(rm, `rm, {rm. Lowercased for case-insensitive FS.
             return Path(t.lstrip('`$({')).name.lower()
-        seen_command = False
+        seen_command = seen_xargs = False
+        # One pass each, not once per remove: a long chain of removes must not get quadratically slow.
+        moves_dir = any(command_name(x) in ('cd', 'pushd', 'popd') for x in tokens)
         for i, token in enumerate(tokens):
             name = command_name(token)
+            seen_xargs = seen_xargs or name == 'xargs'
             if name not in REMOVERS:
                 continue
             seen_command = True
-            if any(command_name(t) == 'xargs' for t in tokens[:i]):
+            if seen_xargs:
                 return True  # xargs appends targets from stdin: never provable from the command line
-            operands, rest, j = [], tokens[i + 1:], 0
-            while j < len(rest):
-                t = rest[j]
+            operands, j = [], i + 1
+            while j < len(tokens):
+                t = tokens[j]
                 j += 1
                 if is_separator(t) or t.startswith('#'):
                     break  # separator, or a word-initial '#' comment
                 if t == '--':
-                    for x in rest[j:]:
-                        if is_separator(x):
-                            break
-                        operands.append(x)
+                    while j < len(tokens) and not is_separator(tokens[j]):
+                        operands.append(tokens[j])
+                        j += 1
                     break
                 if name == 'rm' and t.startswith('--') and len(t) > 2 and '--recursive'.startswith(t):
                     return True  # GNU accepts unique abbreviations: --r, --recur, ...
@@ -501,8 +570,8 @@ class Policy:
                 if name == 'mv' and t.startswith('--') and len(opt) > 2 and '--target-directory'.startswith(opt):
                     if '=' in t:
                         operands.append(t.split('=', 1)[1])
-                    elif j < len(rest):
-                        operands.append(rest[j])
+                    elif j < len(tokens):
+                        operands.append(tokens[j])
                         j += 1
                     continue
                 if name == 'mv' and t.startswith('-') and not t.startswith('--') and 't' in t[1:]:
@@ -510,8 +579,8 @@ class Policy:
                     attached = t[t.index('t', 1) + 1:]
                     if attached:
                         operands.append(attached)
-                    elif j < len(rest):
-                        operands.append(rest[j])
+                    elif j < len(tokens):
+                        operands.append(tokens[j])
                         j += 1
                     continue
                 if not t.startswith('-'):
@@ -520,7 +589,7 @@ class Policy:
                 return True  # workspace unknown is not evidence of containment
             if not operands:
                 return True  # targets come from elsewhere (xargs, stdin): not proven contained
-            if any(command_name(x) in ('cd', 'pushd', 'popd') for x in tokens):
+            if moves_dir:
                 return True  # any directory change in the command makes the effective cwd unknown
             for operand in operands:
                 if any(c in operand for c in '$*?~`{}[]'):

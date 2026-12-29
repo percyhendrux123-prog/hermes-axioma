@@ -1,7 +1,7 @@
 {
   "name": "axiom-axioma",
   "description": "Compatibility guide only; no native transcript colors or approval cards on Grok.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": {
     "name": "Deploy Axiom"
   },

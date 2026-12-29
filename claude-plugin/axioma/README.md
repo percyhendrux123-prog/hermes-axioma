@@ -112,7 +112,7 @@ Set in `/plugin configure axiom-axioma@deploy-axiom-axioma`, or `claude plugin c
 
 ## What was checked
 
-- **Unit tests (node:test):** `node --test claude-plugin/tests/*.test.mjs`, 82 tests on the signal grammar and limits, the card, the classifier and the mod's hooks against a fake Claude Code. They also assert that the mod uses no file, process or network API.
+- **Unit tests (node:test):** `node --test claude-plugin/tests/*.test.mjs`, 86 tests on the signal grammar and limits, the card, the classifier and the mod's hooks against a fake Claude Code. They also assert that the mod uses no file, process or network API.
 - **Claude Code's own test kit:** `claude-plugin/tests/run_kit_tests.sh`, 6 tests that load the real hooks module and mount the real render site for the terminal and Desktop surfaces.
 - **Live, terminal:** a real interactive Claude Code session in a throwaway config, driven through tmux: marks drawn with color, style and words; the card dialog; Go ahead; Hold with a NO CARD notice; `/signals`; the options reaching the mod. A `claude -p` run showed the tag instructions reaching Claude, Claude staging a card, and the call going on when nobody can be asked. The captured output is in [docs/evidence/claude-code-live-check.txt](../../docs/evidence/claude-code-live-check.txt).
 - **Desktop app: not run.** The same render tree was mounted for the Desktop surface in the test kit, and the docs list the assistant-message and question-dialog render sites as available there. Nobody has looked at it in the app.
@@ -121,7 +121,7 @@ Set in `/plugin configure axiom-axioma@deploy-axiom-axioma`, or `claude plugin c
 
 What the Claude Code version does differently from, or not at all compared with, the Hermes plugin. Nothing here is claimed as parity.
 
-- **The card holds the call.** Hermes shows its card inside its own approval prompt and never holds anything. Mods cannot change Claude Code's permission prompt, so here the card is a separate question before the call, and Hold stops the call. You may see two prompts: the card, then Claude Code's own.
+- **The card holds the call.** Hermes shows its card inside its own approval prompt and adds no hold of its own. Mods cannot change Claude Code's permission prompt, so here the card is a separate question before the call, and Hold stops the call. You may see two prompts: the card, then Claude Code's own.
 - **No one to ask, no card.** Under `claude -p` and the Agent SDK nothing can be asked, so the card is skipped and Claude Code's own permission decides. The same happens if the mod cannot reach a surface.
 - **Not ported:** the Charter interview, standing rules and preflights (`checks.deny`, `senders`, `skills`, `provider_conflicts`, `locks`), custom `policy.add` and `policy.remove`, card codes and `/signals verify`, the sealed SQLite audit and anything that persists between sessions, kanban board lights, the Desktop caduceus pane and the Desktop `::axioma` card directive. The ledger is memory only.
 - **Limits apply per drawn text block, not per whole reply.** A reply with text between tool calls is drawn as several blocks, so it can show more than 3 marks in total.
@@ -132,6 +132,7 @@ What the Claude Code version does differently from, or not at all compared with,
 - **Not classified as spin:** subagent spawns (Hermes classifies `delegate_task`). PowerShell removes are not parsed (PowerShell `git push` and deploy commands are).
 - **SCRUB containment is textual.** Symlinks are not resolved (the mod reads no files).
 - **A card matches one exact call.** Only a Bash `description` is ignored when matching. A card whose arguments differ in any other way is not used and you see NO CARD.
+- **Calls are picked by tool name and command text.** A send or payment made another way (a script, `curl`, a browser tool, a tool named differently) gets no card. A shell command over 50,000 characters is not read: its card says it could not be parsed.
 - **A failing mod does not block.** If the hook itself throws or times out, Claude Code skips it and the call goes on to its own permission check.
 - **The card is plain text in the question dialog.** The light is a word, not a color, and the dialog wording ("Type something", "Chat about this") is Claude Code's.
 - **`go` by tool name** counts any successful call of that tool in the turn, so a passing `Read` can back "all tests passed". It stops invented and failed checks, not a mismatched one.

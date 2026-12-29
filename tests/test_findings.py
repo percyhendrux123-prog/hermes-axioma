@@ -1,4 +1,4 @@
-"""Red-to-green regressions for codereview pass-1 findings 3-9 (docs/review/pass-1.txt).
+"""Red-to-green regressions for codereview pass-1 findings 3-9 (review pass 1).
 
 Synthetic data only. No command in this file is executed; strings are classified.
 """
@@ -143,7 +143,7 @@ class Finding9TagOnlyWhisper(unittest.TestCase):
 
 
 class Pass2Findings(unittest.TestCase):
-    """Regressions for docs/review/pass-2.txt (Claude reviewer, A224)."""
+    """Regressions for review pass 2."""
 
     def policy(self):
         from axioma.policy import Policy
@@ -231,7 +231,7 @@ class Pass2Findings(unittest.TestCase):
 
 
 class Pass3Findings(unittest.TestCase):
-    """Regressions for docs/review/pass-3.txt (Claude reviewer, A224)."""
+    """Regressions for review pass 3."""
 
     def test_p2_1_rule_key_and_card_name_every_category(self):
         from axioma.advisor import Advisor
@@ -307,7 +307,7 @@ class Pass3Findings(unittest.TestCase):
 
 
 class Pass4Findings(unittest.TestCase):
-    """Regressions for docs/review/pass-4.txt (Claude reviewer, A224)."""
+    """Regressions for review pass 4."""
 
     def test_p2_1_action_values_normalized_like_hermes(self):
         from axioma.policy import Policy
@@ -350,7 +350,7 @@ class Pass4Findings(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             w = Whisper(Audit(Path(tmp) / 'a.sqlite3'))
             out = w.transform('[whisper:assumption]x[/whisper] y', session_id='s', platform='cli')
-            self.assertIn('x (second look)\x1b[39m', out)  # A229: the word rides with the color
+            self.assertIn('x (second look)\x1b[39m', out)  # the word rides with the color
 
     def test_p3_6_rm_without_operands_is_not_proven_contained(self):
         from axioma.policy import Policy
@@ -359,7 +359,7 @@ class Pass4Findings(unittest.TestCase):
 
 
 class Pass5Findings(unittest.TestCase):
-    """Regressions for docs/review/pass-5.txt (Claude reviewer, A224)."""
+    """Regressions for review pass 5."""
 
     def test_p2_1_cron_run_aliases(self):
         from axioma.policy import Policy
@@ -431,7 +431,7 @@ class Pass5Findings(unittest.TestCase):
 
 
 class Pass6Findings(unittest.TestCase):
-    """Regressions for docs/review/pass-6.txt (Claude reviewer, A224). The P2 (CLI panel
+    """Regressions for review pass 6. The P2 (CLI panel
     truncation) is covered by tests/test_host.py::test_question_and_proceed_survive_the_cli_approval_panel."""
 
     def test_p3_6_every_sender_field_is_checked(self):
@@ -451,7 +451,7 @@ class Pass6Findings(unittest.TestCase):
 
 
 class Pass7Findings(unittest.TestCase):
-    """Regressions for docs/review/pass-7.txt (Claude reviewer, A224)."""
+    """Regressions for review pass 7."""
 
     def test_p2_1_mid_word_hash_is_not_a_comment(self):
         from axioma.policy import Policy
@@ -491,9 +491,9 @@ class Pass7Findings(unittest.TestCase):
 
 
 class Pass8Limits(unittest.TestCase):
-    """docs/review/pass-8.txt findings 1-2, kept as tests that DOCUMENT the parser's limit.
+    """review pass 8 findings 1-2, kept as tests that DOCUMENT the parser's limit.
 
-    AXIOM decision (A229): SCRUB is best-effort shell parsing, not a shell interpreter. When the
+    Decided limit: SCRUB is best-effort shell parsing, not a shell interpreter. When the
     command has a shape the token walk cannot read (a quoted or escaped separator inside a remove
     or move, or a command word built from an expansion behind a prefix or quotes), the call is still
     classified SCRUB and the card says "could not parse" and is capped at CAUTION: never GO.
@@ -594,7 +594,7 @@ class Pass8Limits(unittest.TestCase):
 
 
 class Pass12Findings(unittest.TestCase):
-    """docs/review/pass-12.txt P2-4: a heredoc skip must never hide a command the shell runs."""
+    """review pass 12: a heredoc skip must never hide a command the shell runs."""
 
     def test_heredoc_bodies_that_reach_a_shell_or_run_expansions_are_read(self):
         from axioma.policy import Policy
@@ -618,7 +618,7 @@ class Pass12Findings(unittest.TestCase):
 
 
 class Pass13Findings(unittest.TestCase):
-    """docs/review/pass-13.txt: heredoc skipping must fail toward reading."""
+    """review pass 13: heredoc skipping must fail toward reading."""
 
     def test_heredocs_that_do_not_exist_or_reach_a_shell_are_read(self):
         from axioma.policy import Policy
@@ -635,7 +635,7 @@ class Pass13Findings(unittest.TestCase):
 
 
 class Pass14Findings(unittest.TestCase):
-    """docs/review/pass-14.txt P2-2. AXIOM decision: a heredoc body is skipped only when the whole
+    """review pass 14. Decided limit: a heredoc body is skipped only when the whole
     command is that one heredoc and nothing else can read it; every other shape reads the body."""
 
     def test_bodies_reached_by_later_lines_or_groups_are_read(self):
@@ -660,7 +660,7 @@ class Pass14Findings(unittest.TestCase):
 
 
 class Pass15Findings(unittest.TestCase):
-    """docs/review/pass-15.txt P2-3: a backslash-newline in a quoted heredoc body is literal."""
+    """review pass 15: a backslash-newline in a quoted heredoc body is literal."""
 
     def test_backslash_newline_in_a_heredoc_body_is_never_skipped(self):
         from axioma.policy import Policy
@@ -695,7 +695,7 @@ class Pass18Findings(unittest.TestCase):
 
 
 class Pass19Findings(unittest.TestCase):
-    """docs/review/pass-19.txt P2-2: brace or glob expansion in the command word hides the name.
+    """review pass 19: brace or glob expansion in the command word hides the name.
     Strings passed to Policy.classify only; nothing is executed."""
     HIDDEN = ('{rm,-rf,/synthetic/outside}', 'sudo {rm,-f,/synthetic/x}', '{mv,/synthetic/a,/synthetic/b}',
               'echo ok; {rmdir,-p,/synthetic/a/b}', 'r{m,} -f /synthetic/x', 'rm{,} /synthetic/x',
@@ -724,7 +724,7 @@ class Pass19Findings(unittest.TestCase):
 
 
 class Pass20Findings(unittest.TestCase):
-    """docs/review/pass-20.txt P3-1: the pass-19 glob rule must not flag heredoc bodies, case
+    """review pass 20: the pass-19 glob rule must not flag heredoc bodies, case
     patterns or markdown lines whose glob cannot name a remover. Strings only; nothing is executed."""
     QUIET = ('case "$f" in\n  *.py) echo py ;;\n  *) echo other ;;\nesac',
              'read a; case "$a" in\n[yY]) echo yes ;;\nesac',

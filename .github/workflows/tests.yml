@@ -1,0 +1,42 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+        include:  # one macOS job: those machines queue for a long time
+          - os: macos-latest
+            python-version: "3.13"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      # The plugin itself has no dependencies. These are for the dashboard route and settings tests.
+      - run: python -m pip install fastapi httpx pyyaml ruamel.yaml==0.18.16
+      # tests/test_host.py skips here: it needs a Hermes install.
+      - run: python -m unittest discover -s tests -v
+
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test claude-plugin/tests/*.test.mjs
+      - run: node tests/desktop_check.mjs

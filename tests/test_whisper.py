@@ -28,11 +28,11 @@ class WhisperTests(unittest.TestCase):
     def test_strip_log_once_and_no_text_bodies(self):
         w = self.whisper()
         text = 'A [whisper:unverified_figure]123 synthetic[/whisper] claim.'
-        # A229: messaging surfaces carry the word '(second look)' by default (spec 4.5).
+        # Messaging surfaces carry the word '(second look)' by default (spec 4.5).
         self.assertEqual(w.transform(text, session_id='s', platform='telegram'), 'A 123 synthetic (second look) claim.')
         self.assertEqual(w.transform(text, session_id='s', platform='discord'), 'A 123 synthetic claim.')
         rows = w.audit.rows()
-        # A229 pass 10: the repeat is logged too (shown: false, reason: repeat).
+        # Review pass 10: the repeat is logged too (shown: false, reason: repeat).
         self.assertEqual(sorted(r['reason'] for r in rows), ['repeat', 'unverified_figure'])
         rows = [r for r in rows if r['shown']]
         self.assertEqual(len(rows), 1)
